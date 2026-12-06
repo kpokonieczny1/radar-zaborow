@@ -1277,7 +1277,7 @@ async function autoRoutesIfNeeded(epoch){
     return /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
       && !f.from && !f.to && !meta.get(k(f))?.from && !meta.get(k(f))?.to
       && now>prev;
-  }).slice(0,3);
+  }).slice(0,1); // Jeden callsign na zapytanie FR24: limit=3 nie wypiera innych lotów.
   if(!needs.length)return;
   autoPending=true;
   const selectedIds=needs.map(autoRouteIdentity);
