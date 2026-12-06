@@ -1,4 +1,13 @@
-# Radar Zaborów 21.5 — radar hybrydowy ADS-B / FR24
+# Radar Zaborów 21.6 — radar hybrydowy ADSB.lol / FR24
+
+## Zmiany 21.6
+
+- ADSB.lol jest jedynym źródłem pozycji: wyłączono próby połączenia z OpenSky, które blokowały pobieranie przy timeoutach OAuth.
+- Co 1 sekundę animujemy **prognozę pozycji** w oparciu o ostatni kurs i prędkość, maksymalnie przez 175 s (ADSB.lol odświeża około co 180 s). Prognoza NIE jest nowym pomiarem. Symbole stają się półprzezroczyste wraz z wiekiem danych.
+- Ograniczono równoległe wyszukiwanie zdjęć Planespotters.net do 3; przejściowe błędy są cache'owane jedynie przez 90 s, brak fotografii przez 15 min, a trafne zdjęcia przez 6 godzin.
+- Obsługujemy miniaturę zapasową tego samego samolotu, rozróżniamy „szukanie”, „brak zdjęcia” i „tymczasowy błąd”. Nie podstawiamy fotografii innych maszyn.
+- Poprawiono rozpoznawanie typu statku powietrznego z ADSB.lol (wcześniej mógł wyświetlać się „ADSB_ICAO” zamiast modelu).
+- Bez zmian w FR24 AUTO, D1 i limicie 250 szacowanych kredytów.
 
 ## Zmiany 21.5
 
@@ -27,10 +36,10 @@
 
 ## Najważniejsze
 
-- Radar **zawsze** odczytuje pozycje z OpenSky/ADSB.lol co 30/60 s (lub wolniej z rezerwowego źródła). Symbol porusza się co 1 s.
+- Radar pobiera pozycje tylko z ADSB.lol, z odstępem około 180 s wynikającym z limitu bezpłatnego API. Symbol porusza się co 1 s na podstawie **szacowanej** trajektorii i przestaje przewidywać po 175 s.
 - FR24 **nie jest już ręcznym trybem pozycyjnym**. Jeśli warunki są spełnione, może automatycznie uzupełniać trasę nowego rejsu z `flight-summary/light`, bez klikania przy każdej wizycie.
 - **Regulamin FR24, punkt 6.3.1, zabrania uzupełniania innych źródeł danych lotniczych FR24 bez odrębnego uprawnienia.** Dlatego implementacja jest **domyślnie zablokowana**. Nie ustawiaj `FR24_HYBRID_PERMISSION_GRANTED=yes`, dopóki nie uzyskasz zgody FR24 (najlepiej pisemnej) na ten sposób integracji.
-- Bez zgody wszystko nadal działa w trybie OpenSky/ADSB.lol, ale trasy FR24 nie są pobierane, a kredyty FR24 pozostają nietknięte.
+- Bez zgody wszystko nadal działa w trybie ADSB.lol, ale trasy FR24 nie są pobierane, a kredyty FR24 pozostają nietknięte.
 - D1 zapewnia globalny dzienny budżet (domyślnie 250 kredytów szacowanych) i globalną przerwę minimum 45 s między płatnymi zapytaniami. Warstwa FR24 nie działa, jeśli D1 jest niedostępne.
 - D1 pamięta trasę 45 minut, pusty wynik przez 15 minut; szacunek budżetu to kredyty zużyte przez ten automat **danego dnia**, a NIE dokładne saldo FR24.
 - Po kliknięciu FR24: AUTO ✓ można **ręcznie wstrzymać** tylko sprawdzanie tras FR24 na tablecie. Stan AUTO jest domyślnie włączony po każdym uruchomieniu, bez PIN-u.
@@ -46,7 +55,6 @@
    - `FR24_HYBRID_PERMISSION_GRANTED=yes` — **wyłącznie po otrzymaniu zgody na łączenie dostawców**.
    - `FR24_AUTO_DAILY_BUDGET=250` — limit oszacowanego zużycia **tego automatu** na dzień czasu polskiego.
    - `FR24_API_TOKEN` — istniejący sekret z FR24.
-   - `OPENSKY_CLIENT_ID`, `OPENSKY_CLIENT_SECRET` — istniejące dane OpenSky.
 5. **Zabezpiecz cały projekt logowaniem Cloudflare Access**, zanim uruchomisz automatyczne FR24 na publicznej witrynie. Inaczej każdy użytkownik mógłby wywołać publiczny endpoint aż do dziennego limitu.
 6. Po wdrożeniu sprawdź `/api/fr24-auto` – bez kluczy i bez płatnych zapytań podaje stan usługi. Jeśli `enabled:true`, automat może rozpocząć pracę przy pojawieniu się samolotu.
 
@@ -57,7 +65,7 @@
 - FR24 `flight-summary/light` zwraca do 6 wyników w jednym zapytaniu (`limit=6`) i wymaga bieżącego zakresu ostatnich 24 godzin. Koszt wg dokumentacji: 1 kredyt za lot aktywny, 2 za zakończony niedawno, 1 za pustą odpowiedź.
 - D1 **przed** każdym zapytaniem w wersji 21.3 rezerwuje 12 kredytów, a po prawidłowej odpowiedzi koryguje ich szacunek według liczby zwróconych rekordów. Dzięki temu równoległe otwarcie kilku tabletów nie przekroczy budżetu utworzonego dla tego modułu, o ile opłaty FR24 odpowiadają taryfie dokumentacyjnej.
 - Odrębne programy i stare wdrożenia korzystające z tego samego `FR24_API_TOKEN` nie podlegają temu licznikowi. Nie gwarantuje on ochrony całego konta.
-- Prawidłowa pusta odpowiedź OpenSky nie uruchamia dodatkowego FR24 do ustalania pozycji. FR24 jest odpytywany tylko wtedy, gdy jest nieustalona trasa rzeczywiście widocznego lotu.
+- Prawidłowa pusta odpowiedź ADSB.lol nie uruchamia dodatkowego FR24 do ustalania pozycji. FR24 jest odpytywany tylko wtedy, gdy jest nieustalona trasa rzeczywiście widocznego lotu.
 - Ponieważ nowe rekordy FR24 mogą być widoczne z opóźnieniem, dla części lotów trasa pozostanie nieznana. Kod nie przedstawia niezweryfikowanej trasy jako pewnej.
 
 Źródła: https://www.flightradar24.com/terms-of-service , https://fr24api.flightradar24.com/docs/endpoints/flight-summary , https://fr24api.flightradar24.com/docs/credit-overview , https://developers.cloudflare.com/pages/functions/bindings/
