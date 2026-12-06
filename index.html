@@ -497,7 +497,7 @@ const DEG = Math.PI / 180;
 const IDLE_MS = 300000;
 const ANIMATION_MS = 1000;
 const MAX_PREDICTION_MS = 175000; // ADSB.lol odświeża co ~180 s; przez 175 s pokazujemy szacowany ruch, nie pomiar
-const METADATA_MS = 90000;      // zdjęcia i trasy najwyżej raz na 90 s
+const METADATA_MS = 90000;      // metadane/zdjęcia najwyżej raz na 90 s (trasy FR24 mają oddzielny timer)
 const NEW_PLANE_METADATA_MS = 15000;
 const el = id => document.getElementById(id);
 const clockTimeFormat = new Intl.DateTimeFormat('pl-PL', {timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
@@ -666,7 +666,7 @@ let idleMs = 60000;
 let fr24IntervalMs = 180000;
 let sourceMode = 'free'; // pozycje TYLKO z ADS-B, trasy FR24 opcjonalne i automatyczne
 let fr24Pin = ''; // wyłącznie w RAM, nie zapisujemy w localStorage
-let providerMinimumMs = 30000;
+let providerMinimumMs = 180000; // darmowe ADSB.lol standardowo odświeża co 180 s
 
 try {
   const savedRadius = Number(localStorage.getItem('radar-zaborow-radius'));
@@ -696,7 +696,7 @@ function renderCenter() {
     el(id).classList.toggle('isCurrent', selected);
     el(id).setAttribute('aria-pressed', String(selected));
   }
-  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ${sourceMode==='fr24'?'FR24 co '+fr24IntervalMs/1000+' s':'ADS-B '+idleMs/1000+'/'+activeMs/1000+' s'}`;
+  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ADS-B min. ${providerMinimumMs/1000} s`;
   const display = `${formatCoord(center.lat)}°, ${formatCoord(center.lon)}°`;
   el('centerSubtitle').textContent = `Samoloty · ${label} · ${display}`;
   el('radarCenterName').textContent = label === 'Własny środek' ? 'Środek' : label;
