@@ -1,4 +1,13 @@
-# Radar Zaborów 21.7 — radar hybrydowy ADSB.lol / FR24
+# Radar Zaborów 21.8 — radar hybrydowy ADSB.lol / FR24
+
+## Zmiany 21.8
+
+- Rozróżniamy faktyczny limit **ADSB.lol HTTP 429**, odmowę **HTTP 403** i błąd sieciowy/timeout. Wcześniej wszystkie błędy pośrednio oznaczano jako „przerwa po limicie”, nawet jeśli nie nastąpiło przekroczenie limitu.
+- Przestrzegamy nagłówka `Retry-After` (liczba sekund lub data HTTP) i przekazujemy `retry_seconds` do interfejsu. Radar nie odpyta ponownie ADSB.lol przed zakończeniem zalecanej przerwy (z zastrzeżeniem, że wielu niezależnych odwiedzających może nadal korzystać z innych izolatów).
+- Po pomyślnym zapytaniu zapamiętujemy **ostatni znany odczyt na maksymalnie 10 minut**. Przy czasowym błędzie API pokazujemy go z komunikatem `NIEAKTUALNE`, przygaszonymi ikonami i **bez dalszego szacowania ich ruchu**. Gdy nie ma jeszcze żadnego poprawnego odczytu, pokazujemy dokładny powód problemu i planowaną próbę.
+- Na czas nieaktualnych danych automatyczne uzupełnianie tras FR24 jest wstrzymane, aby nie ponosić kosztów dla starych lotów.
+- Nie zwiększamy częstotliwości żądań ADSB.lol ani płatnego FR24. Nadal obowiązuje istniejący dzienny limit 250 szacowanych kredytów FR24. Tryb OpenSky pozostaje wyłączony.
+- Bez klucza ADSB.lol API udostępnia 500 żądań na dobę **na adres IP wyjściowy**. Ponieważ Cloudflare korzysta z IP infrastruktury chmurowej, limit może zostać osiągnięty również przez innych użytkowników współdzielących wyjście. Użycie własnego klucza `ADSBLOL_API_KEY` jest już obsługiwane przez backend i pozwala mieć własny limit; klucz musi być poprawnie dodany do Cloudflare Production jako secret. Dokumentacja: https://www.adsb.lol/docs/open-data/api .
 
 ## Zmiany 21.7
 
