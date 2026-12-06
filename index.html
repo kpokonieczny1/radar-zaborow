@@ -1104,7 +1104,7 @@ async function enrichIfNeeded(epoch) {
         route_source:f.route_source||previous.route_source,
         route_plausible:f.route_plausible??previous.route_plausible,
         photo:f.photo||previous.photo, photo_fallback:f.photo_fallback||previous.photo_fallback,
-        photo_status:f.photo_status||previous.photo_status,
+        photo_status:(f.photo||previous.photo)?'found':(f.photo_status||previous.photo_status),
       });
     }
     // Ograniczamy pamięć tabletu po wielu godzinach pracy.
