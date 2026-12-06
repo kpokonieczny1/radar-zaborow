@@ -1,4 +1,12 @@
-# Radar Zaborów 21.6 — radar hybrydowy ADSB.lol / FR24
+# Radar Zaborów 21.7 — radar hybrydowy ADSB.lol / FR24
+
+## Zmiany 21.7
+
+- **Trasy bez „Odśwież”:** po zakończeniu pobierania statusu FR24 AUTO radar sam inicjuje wyszukanie tras istniejących już na mapie. Po odroczeniu przez limit w D1 lub przy kolejnych partiach samolotów automatycznie planuje następne sprawdzenie, bez dodatkowego pobrania pozycji ADS-B.
+- Zachowujemy konserwatywny odstęp **co najmniej 180 sekund między próbami zapytań FR24** po udanej odpowiedzi (oraz wszystkie zabezpieczenia D1, w tym 250 szacowanych kredytów/dzień). Nie zwiększamy częstotliwości odpłatnych zapytań względem poprzedniego cyklu ADSB.lol.
+- **Zdjęcia:** przy tymczasowej niedostępności Planespotters.net z Cloudflare tablet próbuje pobrać zdjęcie bezpośrednio przez przeglądarkę (CORS). Maksymalnie 2 równoległe próby i 4 maszyny naraz, 10 minut przerwy na dany hex, backoff po 403/429; tylko zdjęcia właściwego numeru ICAO/rejestracji z podpisem autora. Jeśli serwis lub CORS odmawia dostępu albo nie ma zdjęcia, pozostaje informacja zamiast obcego zdjęcia.
+- **Godzina odświeżenia:** zawsze strefa `Europe/Warsaw`; osobno godzina danych i faktyczna godzina sprawdzenia, oznaczenie wyniku z pamięci podręcznej.
+- Bez zmian: pozycje ADSB.lol, estymacja ruchu, nocna przerwa, FR24 AUTO i dotychczasowe budżety.
 
 ## Zmiany 21.6
 
