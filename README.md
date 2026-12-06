@@ -1,4 +1,10 @@
-# Radar Zaborów 21.3 — radar hybrydowy ADS-B / FR24
+# Radar Zaborów 21.4 — radar hybrydowy ADS-B / FR24
+
+## Zmiany 21.4
+
+- Dodano dokładną diagnostykę czasu oczekiwania na OpenSky: osobno `OAuth token` (8 s) i `states/all` (10 s). Bez ujawniania sekretów.
+- Podczas trzyminutowej przerwy po błędzie OpenSky zachowuje ostatni komunikat diagnostyczny w izolacie; ADSB.lol pozostaje rezerwowym źródłem.
+- Nie zwiększono liczby zapytań do OpenSky ani FR24; dla OpenSky obowiązują te same limity czasu i mechanizm zapasowy.
 
 ## Zmiany 21.3
 
