@@ -1,4 +1,4 @@
-// Radar Zaborów 21.2: wyłącznie darmowe zdjęcia. Zero żądań do FR24.
+// Radar Zaborów 21.3: wyłącznie darmowe zdjęcia. Zero żądań do FR24.
 const response=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const upper=x=>typeof x==='string'?x.trim().toUpperCase():'';
 const allowed=(s)=>{try{const u=new URL(s);return u.protocol==='https:'&&['planespotters.net','plnspttrs.net'].some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null;}catch{return null;}};

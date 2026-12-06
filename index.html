@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 21.2 · radar hybrydowy ADS-B / FR24</title>
+  <title>Radar Zaborów 21.3 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
@@ -340,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 21.2: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.3: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -368,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.2">21.2</span></h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.3">21.3</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -572,7 +572,7 @@ function routeAirportHTML(airport, direction) {
     <div class="routeAirportName">${escapeHtml(details.name || 'Nazwa lotniska nieznana')}</div></div>`;
 }
 function routeHTML(f) {
-  if (!f.from?.code && !f.to?.code) return `<div class="routeUnavailable">${sourceMode==='fr24' ? 'FR24: brak danych o trasie' : 'Trasa nieznana / oczekuje na dane'}</div>`;
+  if (!f.from?.code && !f.to?.code) return `<div class="routeUnavailable">${escapeHtml(f.route_status==='fr24_unavailable' ? 'FR24: brak potwierdzonej trasy' : 'Trasa nieznana / oczekuje na dane')}</div>`;
   return `<div class="routeStrip" aria-label="Trasa lotu${!f.to?.code ? ' – cel nieznany' : ''}">
     ${routeAirportHTML(f.from, 'origin')}
     <span class="routeArrow" aria-hidden="true">➜</span>
@@ -1278,7 +1278,7 @@ async function autoRoutesIfNeeded(epoch){
     return /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
       && !f.from && !f.to && !meta.get(k(f))?.from && !meta.get(k(f))?.to
       && now>prev;
-  }).slice(0,1); // Jeden callsign na zapytanie FR24: limit=3 nie wypiera innych lotów.
+  }).slice(0,3); // Trzy callsigny w jednym zapytaniu: limit=6 chroni przed wypieraniem wyników.
   if(!needs.length)return;
   autoPending=true;
   const selectedIds=needs.map(autoRouteIdentity);
@@ -1297,8 +1297,12 @@ async function autoRoutesIfNeeded(epoch){
     for(let i=0;i<needs.length;i++){
       const f=needs[i], id=selectedIds[i], found=byId.get(id);
       routeState.set(id,Date.now()+(found?.from||found?.to?45:15)*60_000);
-      if(!found || !(found.from||found.to))continue;
       if(epoch!==requestEpoch||!canPoll())continue;
+      if(!found || !(found.from||found.to)){
+        const prev=meta.get(k(f))||{};
+        meta.set(k(f),{...prev,route_status:'fr24_unavailable'});
+        continue;
+      }
       const prev=meta.get(k(f))||{};
       meta.set(k(f),{...prev,
         from:found.from||prev.from||null,to:found.to||prev.to||null,
