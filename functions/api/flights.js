@@ -1,4 +1,4 @@
-// Radar Zaborów 21.4: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
+// Radar Zaborów 21.5: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
@@ -48,8 +48,8 @@ async function openSkyToken(env,force=false){
   if(!force&&tokenValue&&Date.now()<tokenExpires)return tokenValue;
   const body=new URLSearchParams({grant_type:'client_credentials',client_id:env.OPENSKY_CLIENT_ID,client_secret:env.OPENSKY_CLIENT_SECRET});
   let resp;
-  try{resp=await fetch(OPENSKY_AUTH,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(8000)});}
-  catch(error){throw openSkyNetworkError(error,'OAuth token',8000);}
+  try{resp=await fetch(OPENSKY_AUTH,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(15000)});}
+  catch(error){throw openSkyNetworkError(error,'OAuth token',15000);}
   if(!resp.ok)throw Error('OpenSky OAuth HTTP '+resp.status);
   const data=await resp.json();if(!data.access_token)throw Error('OpenSky nie zwrócił tokenu');
   tokenValue=data.access_token;tokenExpires=Date.now()+Math.max(30,(Number(data.expires_in)||1800)-60)*1000;
