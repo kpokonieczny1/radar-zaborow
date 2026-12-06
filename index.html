@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 21.8 · radar hybrydowy ADS-B / FR24</title>
+  <title>Radar Zaborów 21.9 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
@@ -340,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 21.8: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.9: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -368,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.8">21.8</span></h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.9">21.9</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -472,7 +472,7 @@
   </div>
 
   <footer class="foot">
-    Pozycje: ADSB.lol (ODbL 1.0), odczyt około co 180 s. Ruch ikon co 1 s to prognoza do 175 s, a nie rzeczywisty pomiar.
+    Pozycje: <a href="https://adsb.fi/" target="_blank" rel="noopener noreferrer">adsb.fi</a> (dane do użytku osobistego, niekomercyjnego), rezerwowo <a href="https://www.adsb.lol/" target="_blank" rel="noopener noreferrer">ADSB.lol</a> (ODbL 1.0). Odczyty adsb.fi co 30–60 s; ruch ikon co 1 s jest prognozą, nie pomiarem.
     Trasy: automatyczne uzupełnianie przez FR24, gdy dane są dostępne. FR24 nie służy do pobierania pozycji.
     Zdjęcia konkretnych samolotów: Planespotters.net (z podpisem fotografa), jeśli fotografia jest dostępna. Podkład © OpenStreetMap contributors.
     Kredyty FR24: dzienny szacunek modułu (D1), nie saldo konta. Przerwa nocna 00:00–06:00 (czas Polski).
@@ -666,7 +666,7 @@ let idleMs = 60000;
 let fr24IntervalMs = 180000;
 let sourceMode = 'free'; // pozycje TYLKO z ADS-B, trasy FR24 opcjonalne i automatyczne
 let fr24Pin = ''; // wyłącznie w RAM, nie zapisujemy w localStorage
-let providerMinimumMs = 180000; // darmowe ADSB.lol standardowo odświeża co 180 s
+let providerMinimumMs = 30000; // adsb.fi co 30/60 s, rezerwowe ADSB.lol co 180 s
 
 try {
   const savedRadius = Number(localStorage.getItem('radar-zaborow-radius'));
@@ -1060,7 +1060,7 @@ function updateVisuals(data) {
   providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
   const visible = visiblePredictions();
   el('refreshInfo').textContent = lastDataStale
-    ? '⚠ ADSB.lol: '+String(data.warning||'brak nowych danych')+' · kolejna próba za '
+    ? '⚠ Źródła ADS-B: '+String(data.warning||'brak nowych danych')+' · kolejna próba za '
       +Math.ceil(Math.max(pollingInterval()/1000,Number(data.retry_seconds)||0)/60)+' min · pozycje zamrożone'
     : `${data.source||'ADS-B'} · odczyt co ${pollingInterval()/1000} s · prognoza ruchu co 1 s, maks. 175 s`;
   el('refreshInfo').className = lastDataStale?'speed':(visible.length?'speed fast':'speed');
@@ -1498,7 +1498,7 @@ async function pollPositions() {
     updateVisuals(data);
     next=Math.max(pollingInterval(),lastDataStale?Math.min(86400,Number(data.retry_seconds)||180)*1000:0);
     if(lastDataStale){
-      el('status').textContent='⚠ ADSB.lol chwilowo niedostępne · ostatnie dane';
+      el('status').textContent='⚠ Źródła ADS-B chwilowo niedostępne · ostatnie dane';
       el('status').className='pill bad';
       clearAutoRouteTimer(); // brak płatnego FR24 dla nieaktualnych pozycji
     }else{
@@ -1516,7 +1516,7 @@ async function pollPositions() {
     lastDataStale=true;
     clearAutoRouteTimer();
     next=Math.max(idleMs,providerMinimumMs,60000,Math.min(86400,Number(error.retrySeconds)||0)*1000);
-    el('status').textContent='⚠ ADSB.lol: '+String(error.message||'brak połączenia');
+    el('status').textContent='⚠ ADS-B: '+String(error.message||'brak połączenia');
     el('status').className='pill bad';
     el('refreshInfo').textContent='Ponowna próba za '+Math.ceil(next/60000)+' min · pozycje nieaktualne';
     el('refreshInfo').className='speed';

@@ -1,4 +1,13 @@
-# Radar Zaborów 21.8 — radar hybrydowy ADSB.lol / FR24
+# Radar Zaborów 21.9 — radar hybrydowy adsb.fi / ADSB.lol / FR24
+
+## Zmiany 21.9
+
+- **Główne pozycje: adsb.fi Open Data v3**: publiczny endpoint `https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}`, dane zgodne z parserem readsb/ADSB.lol (`ac`). Odczyty co **30 s przy wykrytych lotach** i **60 s bez wykrytych lotów**, z cache 28 s; osobne liczniki czasu blokady po błędach 403/429 i timeoutach.
+- **Zapasowe pozycje: ADSB.lol** – przełączenie tylko gdy adsb.fi nie zwraca prawidłowej odpowiedzi; brak równoległego wywołania obu serwisów, nie przełączamy przy pustej, prawidłowej liście samolotów. Gdy radarem kieruje ADSB.lol, utrzymujemy odstęp ~180 s i cache 175 s.
+- Gdy obaj dostawcy nie działają, pozostaje ostatni poprawny odczyt na maks. 10 min, jednoznacznie oznaczony jako **NIEAKTUALNE**, bez animacji i bez płatnych zapytań FR24 dla starych lotów.
+- adsb.fi jest **wyłącznie do użytku osobistego, niekomercyjnego**, wymaga podania źródła i linku – stopka radaru zawiera aktywny link do https://adsb.fi/. Publiczny limit to **1 żądanie/s**. Przed wykorzystaniem radaru komercyjnie należy uzyskać zgodę operatora. Warunki: https://github.com/adsbfi/opendata/blob/main/README.md
+- Nie zmieniono automatu tras FR24, jego D1 ani budżetu 250 szacowanych kredytów/dzień. Nie wracamy do OpenSky.
+- **Weryfikacja po wdrożeniu:** numer 21.9, status `adsb.fi` przy dostępności nowego źródła; `ADSB.lol` tylko przy awarii. Jeśli Cloudflare otrzyma HTTP 403 od adsb.fi, zobaczymy właściwy komunikat o dostępie do obu źródeł.
 
 ## Zmiany 21.8
 
