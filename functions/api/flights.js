@@ -124,7 +124,7 @@ async function getAdsb(env,a){
 function cacheRequest(ctx,source,a){return new Request(new URL(`/__radar_v21/${source}/${a.lat.toFixed(4)}_${a.lon.toFixed(4)}_${a.radius.toFixed(1)}`,ctx.request.url));}
 async function getCache(ctx,source,a){try{const hit=await caches.default.match(cacheRequest(ctx,source,a));return hit?await hit.json():null;}catch{return null;}}
 async function putCache(ctx,source,a,snapshot,seconds){try{ctx.waitUntil(caches.default.put(cacheRequest(ctx,source,a),new Response(JSON.stringify(snapshot),{headers:{'content-type':'application/json','cache-control':`public, max-age=${seconds}`}})).catch(()=>{}));}catch{}}
-async function freePositions(ctx,a){
+async function loadFreePositions(ctx,a){
   const cached=await getCache(ctx,'free',a);
   if(cached)return {...cached,cache_hit:true};
   try{
@@ -149,6 +149,19 @@ async function freePositions(ctx,a){
     throw error;
   }
 }
+// Scalaj jednoczesne zapytania o ten sam obszar w obrębie izolatu Worker.
+// Nawet kilka otwartych kart nie powinno mnożyć kosztów darmowego API.
+const positionRequests=new Map();
+async function freePositions(ctx,a){
+  const key=cacheRequest(ctx,'free',a).url;
+  const running=positionRequests.get(key);
+  if(running)return await running;
+  const task=loadFreePositions(ctx,a);
+  positionRequests.set(key,task);
+  try{return await task;}
+  finally{if(positionRequests.get(key)===task)positionRequests.delete(key);}
+}
+
 export async function onRequestGet(ctx){
   if(night())return json({paused:true,reason:'Przerwa nocna 00:00–06:00, Europe/Warsaw',flights:[],count:0,updated:now()});
   let area;try{area=params(ctx.request);}catch(e){return json({error:e.message},400);}
