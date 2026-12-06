@@ -1364,7 +1364,10 @@ function renderSourceMode(){
   el('creditsLeft').title = 'Stan automatu FR24, nie raport całego konta';
   renderCenter();
 }
-function autoRouteIdentity(f){return [String(f.flight||'').trim().toUpperCase(),String(f.hex||'').trim().toUpperCase()].join('|');}
+function autoRouteIdentity(f){
+  const hex=String(f.hex||'').trim().toUpperCase().replace(/^~/,'');
+  return [String(f.flight||'').trim().toUpperCase(),/^[A-F0-9]{6}$/.test(hex)?hex:''].join('|');
+}
 async function refreshAutoStatus(force=false){
   if(!force && Date.now()-autoLastStatus<10*60_000)return;
   autoLastStatus=Date.now();
@@ -1606,6 +1609,7 @@ el('refresh').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearTimeout(timer);
+    clearAutoRouteTimer();
     if (positionAbort) positionAbort.abort();
     if (detailAbort) detailAbort.abort();
     } else {
