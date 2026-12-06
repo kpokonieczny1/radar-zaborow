@@ -1,9 +1,14 @@
-# Radar Zaborów 21.2 — radar hybrydowy ADS-B / FR24
+# Radar Zaborów 21.3 — radar hybrydowy ADS-B / FR24
+
+## Zmiany 21.3
+
+- FR24 sprawdza maksymalnie trzy numery lotów w jednym zapytaniu i odbiera maksymalnie 6 wyników. Rezerwuje maksymalnie 12 kredytów przed zapytaniem (po odpowiedzi koryguje do szacowanego rzeczywistego zużycia), zachowując dzienny budżet 250 i odstęp 45 s.
+- Radar odróżnia trasę oczekującą na sprawdzenie od braku potwierdzonej trasy w FR24.
 
 ## Zmiany 21.2
 
 - Ujednolicono numer wersji w tytule, interfejsie i modułach API.
-- Automat FR24 wysyła jeden callsign na zapytanie `flight-summary/light` z limitem do 3 rekordów, aby wyniki dla innych lotów nie wypierały oczekiwanego rejsu.
+- W wersji 21.2 automat wysyłał jeden callsign na zapytanie `flight-summary/light`; w 21.3 ulepszono to do trzech callsignów w jednym zapytaniu, z limitem 6 rekordów.
 - Puste wyniki zdjęć Planespotters.net są odświeżane po 10 minutach zamiast po 6 godzinach; znalezione fotografie nadal są zapamiętywane na 6 godzin.
 - Nie zmieniono źródeł pozycji (OpenSky / ADSB.lol), ograniczenia do 250 oszacowanych kredytów dziennie ani minimalnej przerwy 45 s między płatnymi zapytaniami.
 - Wdrożenie wymaga włączonego automatycznego publikowania z gałęzi `main` w Cloudflare Pages albo ręcznego wdrożenia.
@@ -37,8 +42,8 @@
 
 ## Techniczne zasady oszczędzania kredytów
 
-- FR24 `flight-summary/light` zwraca do 3 wyników w jednym zapytaniu (`limit=3`) i wymaga bieżącego zakresu ostatnich 24 godzin. Koszt wg dokumentacji: 1 kredyt za lot aktywny, 2 za zakończony niedawno, 1 za pustą odpowiedź.
-- D1 **przed** każdym zapytaniem rezerwuje 6 kredytów, a po prawidłowej odpowiedzi koryguje ich szacunek według liczby zwróconych rekordów. Dzięki temu równoległe otwarcie kilku tabletów nie przekroczy budżetu utworzonego dla tego modułu, o ile opłaty FR24 odpowiadają taryfie dokumentacyjnej.
+- FR24 `flight-summary/light` zwraca do 6 wyników w jednym zapytaniu (`limit=6`) i wymaga bieżącego zakresu ostatnich 24 godzin. Koszt wg dokumentacji: 1 kredyt za lot aktywny, 2 za zakończony niedawno, 1 za pustą odpowiedź.
+- D1 **przed** każdym zapytaniem w wersji 21.3 rezerwuje 12 kredytów, a po prawidłowej odpowiedzi koryguje ich szacunek według liczby zwróconych rekordów. Dzięki temu równoległe otwarcie kilku tabletów nie przekroczy budżetu utworzonego dla tego modułu, o ile opłaty FR24 odpowiadają taryfie dokumentacyjnej.
 - Odrębne programy i stare wdrożenia korzystające z tego samego `FR24_API_TOKEN` nie podlegają temu licznikowi. Nie gwarantuje on ochrony całego konta.
 - Prawidłowa pusta odpowiedź OpenSky nie uruchamia dodatkowego FR24 do ustalania pozycji. FR24 jest odpytywany tylko wtedy, gdy jest nieustalona trasa rzeczywiście widocznego lotu.
 - Ponieważ nowe rekordy FR24 mogą być widoczne z opóźnieniem, dla części lotów trasa pozostanie nieznana. Kod nie przedstawia niezweryfikowanej trasy jako pewnej.
