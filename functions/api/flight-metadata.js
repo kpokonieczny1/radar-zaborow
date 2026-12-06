@@ -5,6 +5,7 @@ const response=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'
 const upper=x=>typeof x==='string'?x.trim().toUpperCase():'';
 const allowed=s=>{try{const u=new URL(s);return u.protocol==='https:'&&['planespotters.net','plnspttrs.net'].some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null;}catch{return null;}};
 const empty=()=>({photo:null,photo_fallback:null,photo_status:'not_found'});
+let photoBlockedUntil=0; // 429/403: ogranicz kolejne próby w tym samym izolacie Cloudflare
 function parsePhoto(row){
   const thumbnail=allowed(row?.thumbnail_large?.src||row?.thumbnail?.src);
   const link=allowed(row?.link);
@@ -19,6 +20,7 @@ async function photo(p,ctx){
   const hex=upper(p.hex).replace(/^~/,''),reg=upper(p.registration);
   const hasHex=/^[A-F0-9]{6}$/.test(hex),hasReg=/^[A-Z0-9-]{3,15}$/.test(reg);
   if(!hasHex&&!hasReg)return empty();
+  if(Date.now()<photoBlockedUntil)return {...empty(),photo_status:'temporary_error'};
   // Zmiana klucza unieważnia stary cache, który nie rozróżniał awarii od braku fotografii.
   const key=encodeURIComponent(hasHex?hex:reg);
   const req=new Request(new URL('/__photo_meta_v216/'+key,ctx.request.url));
@@ -32,7 +34,7 @@ async function photo(p,ctx){
   for(const url of urls){
     try{
       const r=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(5000)});
-      if(r.status===429||r.status===403){temporaryError=true;break;}
+      if(r.status===429||r.status===403){photoBlockedUntil=Date.now()+5*60_000;temporaryError=true;break;}
       if(!r.ok){if(r.status!==404)temporaryError=true;continue;}
       const data=await r.json();
       const found=parsePhoto(data?.photos?.[0]);
