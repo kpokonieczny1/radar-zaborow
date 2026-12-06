@@ -349,6 +349,19 @@
     .header{margin-bottom:5px}.controls{margin-bottom:8px}
     @media(max-width:720px){.creditsMini small{display:block;font-size:9px;max-width:125px;line-height:1.2}.creditsMini strong{font-size:10px}}
     .pauseNotice{padding:32px 12px;text-align:center;color:#bcd1e5;font-size:14px}
+    .sourceSelector{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid #395776;border-radius:9px;background:#10273d;flex-wrap:nowrap}
+    .sourceSelector button{font-size:11px;min-height:27px;padding:4px 8px;white-space:nowrap}
+    .sourceSelector .sourceLabel{font-size:11px;white-space:nowrap;padding:5px 7px;border-radius:6px;color:#dcffec;background:#206351;border:1px solid #408a76}
+    .sourceSelector #fr24Source.selected{background:#65501d;border-color:#a88b3b;color:#ffefb6}
+    .sourceSelector button.selected{background:#206351;color:#e3fff3;border-color:#408a76}
+    .sourceSelector button.paid.selected{background:#65501d;border-color:#a88b3b;color:#ffefb6}
+    .sourceAuth{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 10px;margin-top:6px;border:1px solid #8a743e;background:#283024;border-radius:9px;font-size:12px;color:#ffebb4}
+    .sourceAuth[hidden]{display:none}
+    .sourceAuth input{width:125px;font-size:14px;min-height:33px;padding:5px 8px;border-radius:5px;border:1px solid #6b8dab;background:#10243a;color:white}
+    .sourceAuth button{min-height:33px}
+    .modeHelp{font-size:10px;color:#a6c1dc;max-width:250px;line-height:1.35}
+    .sourceBadge{font-size:10px;color:#c5daee;white-space:nowrap}
+
   </style>
 </head>
 <body>
@@ -366,10 +379,14 @@
         <time id="clockTime">--:--:--</time><span class="clockDate" id="clockDate">—</span>
       </div>
       <button type="button" id="radarPower" class="powerButton" aria-pressed="true">⏸ Wyłącz radar</button>
+      <div class="sourceSelector" aria-label="Źródła danych lotniczych">
+        <span class="sourceLabel" id="freeSource">ADS-B: pozycje ✓</span>
+        <button type="button" class="paid" id="fr24Source" aria-pressed="true" title="Automatyczne sprawdzanie tras FR24, gdy konfiguracja serwera i zgoda FR24 na łączenie źródeł na to pozwalają">FR24: sprawdzam…</button>
+      </div>
       <div class="creditsMini" aria-label="Kredyty Flightradar24">
-        <strong id="creditsUsed">Kredyty: —</strong>
-        <small id="creditsLeft" title="Ostatni odczyt raportu zużycia; nie jest to saldo abonamentu">Sprawdzono: —</small>
-        <button type="button" id="creditsCheck" class="secondaryButton" title="Pobierz bieżący raport zużycia FR24">↻</button>
+        <strong id="creditsUsed">FR24 auto: —</strong>
+        <small id="creditsLeft" title="Szacunkowe dzienne zużycie funkcji auto-trasy, nie saldo konta FR24">Sprawdzono: —</small>
+        <button type="button" id="creditsCheck" class="secondaryButton" title="Sprawdź szacunkowe zużycie automatycznych tras FR24 dzisiaj">↻</button>
       </div>
       <span class="quickBarName">Środek:</span>
       <button type="button" class="centerChoice" id="restoreCenter">Zaborów</button>
@@ -377,7 +394,7 @@
       <button type="button" class="centerChoice" id="centerWork">Praca</button>
       <span class="quickSummary" id="quickSummary">Promień 10 km · ruch 1 s · bez lotów 60 s / z lotami 30 s</span>
       <button type="button" id="settingsToggle" aria-controls="settingsForm" aria-expanded="false">⚙ Ustawienia</button>
-      <div hidden id="fr24Config"><span id="fr24Chip"></span><span id="fr24Info"></span><button type="button" id="fr24Toggle">FR24</button></div>
+
     </div>
     <form class="settingsForm" id="settingsForm" novalidate hidden>
       <div class="settingField radius">
@@ -393,11 +410,11 @@
         <input class="settingInput" id="longitudeInput" type="text" inputmode="decimal" autocomplete="off" value="20.68608333" aria-describedby="coordsHint">
       </div>
       <div class="settingField interval">
-        <label for="idleIntervalInput">Brak samolotów (s)</label>
+        <label for="idleIntervalInput">ADS-B: brak lotów (s)</label>
         <input class="settingInput" id="idleIntervalInput" type="number" inputmode="numeric" min="30" max="900" step="10" value="60">
       </div>
       <div class="settingField interval">
-        <label for="activeIntervalInput">Są samoloty (s)</label>
+        <label for="activeIntervalInput">ADS-B: są loty (s)</label>
         <input class="settingInput" id="activeIntervalInput" type="number" inputmode="numeric" min="30" max="900" step="10" value="30">
       </div>
       <div class="settingField mapToggle">
@@ -411,7 +428,7 @@
       <span id="settingsError" class="settingsError" role="alert" aria-live="polite"></span>
       <div class="settingsStatus">
         <span id="coordsHint" class="hint">Współrzędne dziesiętne lub stopnie/minuty/sekundy (np. 52 15 46,6).</span>
-        <span class="speed" id="refreshInfo">FR24 co 60 s bez lotów / 30 s z lotami · animacja 1 s</span>
+        <span class="speed" id="refreshInfo">ADS-B co 60/30 s · animacja 1 s</span>
       </div>
     </form>
   </nav>
@@ -439,7 +456,7 @@
         <g id="dots"></g>
       </svg>
       <div class="osmAttribution" id="mapAttribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a></div>
-      <div class="radarLegend"><span>◆ Lotniska · ✈ samolot · 🚁 śmigłowiec · ◇ szybowiec</span><span>Pozycje między odczytami FR24 są szacowane</span></div>
+      <div class="radarLegend"><span>◆ Lotniska · ✈ samolot · 🚁 śmigłowiec · ◇ szybowiec</span><span>Ruch pomiędzy odczytami jest szacowany</span></div>
       <div class="stats" id="radarStats">
         <div class="stat"><strong id="nearCount">—</strong><span>W promieniu 10 km</span></div>
         <div class="stat"><strong id="allCount">—</strong><span>W wybranym zasięgu</span></div>
@@ -448,20 +465,21 @@
     </section>
     <section class="panel" aria-label="Lista lotów">
       <div class="sectionHead"><h2 id="listTitle">Aktualne loty</h2><button type="button" id="refresh">Odśwież</button></div>
-      <div id="flights" aria-live="polite"><div class="empty">Oczekiwanie na FR24…</div></div>
+      <div id="flights" aria-live="polite"><div class="empty">Oczekiwanie na dane ADS-B…</div></div>
     </section>
   </main>
   </div>
 
   <footer class="foot">
-    Pozycje i trasy: Flightradar24 API. Ruch ikon pomiędzy odczytami jest szacowany.
-    Zdjęcia i informacje o wieku (jeśli dostępne): niezależne bezpłatne źródła.
-    Podkład © OpenStreetMap contributors. Kredyty: raport FR24 z ostatnich 30 dni, nie jest to saldo okresu rozliczeniowego.
-    W godzinach 00:00–06:00 (czas Polski) serwer odmawia wykonywania zapytań FR24.
-    Wyłączenie na tablecie zatrzymuje odświeżanie w tym urządzeniu; dla pełnej ochrony prywatnego API zabezpiecz stronę przez Cloudflare Access.
+    Pozycje: OpenSky Network (darmowe), awaryjnie ADSB.lol (ODbL 1.0); ręcznie Flightradar24 API w odrębnym trybie.
+    Trasy w darmowym trybie mogą być nieznane. Ruch ikon między odczytami jest szacowany.
+    Zdjęcia: Planespotters.net i inne niezależne źródła. Podkład © OpenStreetMap contributors.
+    Kredyty FR24: raport z ostatnich 30 dni, nie saldo okresu rozliczeniowego. Przerwa nocna 00:00–06:00 (czas Polski).
+    Radar wyłączony na tablecie nie pobiera danych. W celu ochrony płatnego API stosuj prywatny PIN oraz Cloudflare Access.
   </footer>
 
 <script>
+
 'use strict';
 const CENTERS = Object.freeze({
   Zaborów: Object.freeze({lat:52.2629444444, lon:20.6860833333}),
@@ -477,7 +495,7 @@ function centerLabel(c) {
 const DEG = Math.PI / 180;
 const IDLE_MS = 300000;
 const ANIMATION_MS = 1000;
-const MAX_PREDICTION_MS = 90000; // nie przedłużaj szacowania przez wiele minut przy błędzie API
+const MAX_PREDICTION_MS = 90000; // po 90 s przestajemy ekstrapolować na ślepo
 const METADATA_MS = 90000;      // zdjęcia i trasy najwyżej raz na 90 s
 const NEW_PLANE_METADATA_MS = 15000;
 const el = id => document.getElementById(id);
@@ -553,7 +571,7 @@ function routeAirportHTML(airport, direction) {
     <div class="routeAirportName">${escapeHtml(details.name || 'Nazwa lotniska nieznana')}</div></div>`;
 }
 function routeHTML(f) {
-  if (!f.from?.code && !f.to?.code) return `<div class="routeUnavailable">${'FR24: brak danych o trasie'}</div>`;
+  if (!f.from?.code && !f.to?.code) return `<div class="routeUnavailable">${sourceMode==='fr24' ? 'FR24: brak danych o trasie' : 'Trasa nieznana / oczekuje na dane'}</div>`;
   return `<div class="routeStrip" aria-label="Trasa lotu${!f.to?.code ? ' – cel nieznany' : ''}">
     ${routeAirportHTML(f.from, 'origin')}
     <span class="routeArrow" aria-hidden="true">➜</span>
@@ -641,24 +659,32 @@ let radius = 10;
 let center = { ...DEFAULT_CENTER };
 let activeMs = 30000;
 let idleMs = 60000;
+let fr24IntervalMs = 180000;
+let sourceMode = 'free'; // pozycje TYLKO z ADS-B, trasy FR24 opcjonalne i automatyczne
+let fr24Pin = ''; // wyłącznie w RAM, nie zapisujemy w localStorage
+let providerMinimumMs = 30000;
+
 try {
   const savedRadius = Number(localStorage.getItem('radar-zaborow-radius'));
   const savedLat = Number(localStorage.getItem('radar-zaborow-lat'));
   const savedLon = Number(localStorage.getItem('radar-zaborow-lon'));
   const savedInterval = Number(localStorage.getItem('radar-zaborow-fr24-active-seconds-v20_2'));
   const savedIdle = Number(localStorage.getItem('radar-zaborow-fr24-idle-seconds-v20_2'));
+  const savedFr24Interval = Number(localStorage.getItem('radar-zaborow-fr24-manual-seconds-v21'));
   if (goodRadius(savedRadius)) radius = savedRadius;
   if (localStorage.getItem('radar-zaborow-lat') !== null && localStorage.getItem('radar-zaborow-lon') !== null
     && Number.isFinite(savedLat) && Number.isFinite(savedLon)
     && Math.abs(savedLat) <= 90 && Math.abs(savedLon) <= 180) center = {lat:savedLat, lon:savedLon};
   if (goodInterval(savedInterval)) activeMs = savedInterval * 1000;
   if (goodInterval(savedIdle)) idleMs = savedIdle * 1000;
+  if (Number.isInteger(savedFr24Interval) && savedFr24Interval >= 180 && savedFr24Interval <= 900) fr24IntervalMs = savedFr24Interval * 1000;
 } catch { /* pamięć opcjonalna */ }
 el('radiusInput').value = String(radius);
 el('latitudeInput').value = formatCoord(center.lat);
 el('longitudeInput').value = formatCoord(center.lon);
 el('activeIntervalInput').value = String(activeMs / 1000);
 el('idleIntervalInput').value = String(idleMs / 1000);
+
 function renderCenter() {
   const label = centerLabel(center);
   for (const [name, id] of [['Zaborów','restoreCenter'], ['Mieszkanie','centerApartment'], ['Praca','centerWork']]) {
@@ -666,7 +692,7 @@ function renderCenter() {
     el(id).classList.toggle('isCurrent', selected);
     el(id).setAttribute('aria-pressed', String(selected));
   }
-  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · bez samolotów ${idleMs/1000} s / z samolotami ${activeMs/1000} s`;
+  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ${sourceMode==='fr24'?'FR24 co '+fr24IntervalMs/1000+' s':'ADS-B '+idleMs/1000+'/'+activeMs/1000+' s'}`;
   const display = `${formatCoord(center.lat)}°, ${formatCoord(center.lon)}°`;
   el('centerSubtitle').textContent = `Samoloty · ${label} · ${display}`;
   el('radarCenterName').textContent = label === 'Własny środek' ? 'Środek' : label;
@@ -728,8 +754,9 @@ function merged(plane) {
   return {...plane,...other,
     lat:plane.lat,lon:plane.lon,km:plane.km,
     track:plane.track,speed_kmh:plane.speed_kmh,altitude_m:plane.altitude_m,
-    from:plane.from,to:plane.to,flight_number:plane.flight_number,
-    route_source:'Flightradar24 API'};
+    from:plane.from||other.from||null,to:plane.to||other.to||null,
+    flight_number:plane.flight_number||other.flight_number||null,
+    route_source:plane.route_source||other.route_source||null};
 }
 // Przełącznik podkładu zachowuje ustawienia 18.1.
 const MAP_VISIBLE_KEY = 'radar-zaborow-map-enabled';
@@ -914,6 +941,7 @@ function aircraftMarker(x,y,heading,near,kind) {
 // Samolot, który wyleciał poza promień (także według płynnej predykcji),
 // znika z obu miejsc przy najbliższej klatce animacji (1 s).
 function visiblePredictions(now = Date.now()) {
+  if(positionsReceivedMs && now-positionsReceivedMs>210000) return []; // nie pokazujemy samolotów sprzed wielu minut
   return current.map(f => predictPosition(f, now)).filter(f => {
     if (!Number.isFinite(f.lat) || !Number.isFinite(f.lon) || !Number.isFinite(f.km) || f.km > radius) return false;
     const {x,y} = projectOnRadar(f.lat,f.lon);
@@ -998,22 +1026,24 @@ function paintCards(force = false, visible = visiblePredictions()) {
   attachMediaErrors();
 }
 function updateVisuals(data) {
-  // Każda odpowiedź FR24 ZASTĘPUJE poprzednią listę. Nieobecna maszyna znika.
+  // Każda odpowiedź wybranego źródła zastępuje poprzednią listę.
   current = Array.isArray(data.flights) ? data.flights : [];
   el('radiusInfo').textContent = `Promień: ${radius.toLocaleString('pl-PL')} km (poziomo)`;
   const dt = new Date(data.updated);
   el('time').textContent = 'Stan: ' + (Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString('pl-PL') : '—');
   const received = Date.parse(data.updated || '');
   positionsReceivedMs = Number.isFinite(received) ? received : Date.now();
+  providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
   const visible = visiblePredictions();
-  el('refreshInfo').textContent = `FR24 co ${(visible.length ? activeMs : idleMs)/1000} s · animacja co 1 s (szacowana)`;
+  el('refreshInfo').textContent = `${data.source||'ADS-B'} · aktualizacja co ${pollingInterval()/1000} s · animacja 1 s (szacowana)`;
   el('refreshInfo').className = visible.length ? 'speed fast' : 'speed';
   updateVisibleCounts(visible);
   radarPoints(visible);
   paintCards(false, visible);
 }
 function pollingInterval() {
-  return visiblePredictions().length ? activeMs : idleMs;
+  if(sourceMode === 'fr24') return Math.max(fr24IntervalMs,providerMinimumMs);
+  return Math.max(visiblePredictions().length ? activeMs : idleMs,providerMinimumMs);
 }
 function schedule(ms) {
   clearTimeout(timer);
@@ -1023,6 +1053,7 @@ function schedule(ms) {
 function apiUrl(mode) {
   const params = new URLSearchParams({
     radius: String(radius), lat: String(center.lat), lon: String(center.lon), mode,
+    source: sourceMode,
   });
   return `/api/flights?${params}`;
 }
@@ -1044,10 +1075,16 @@ async function enrichIfNeeded(epoch) {
     const data = await response.json();
     if (epoch !== requestEpoch || !canPoll()) return;
     for (const f of data.flights || []) {
-      meta.set(k(f), {
-        registration:f.registration, model:f.model, year_built:f.year_built, operator:f.operator,
-        airline_iata:f.airline_iata, from:f.from, to:f.to,
-        route_status:f.route_status, route_source:f.route_source, route_plausible:f.route_plausible, photo:f.photo, photo_fallback:f.photo_fallback,
+      const previous=meta.get(k(f))||{};
+      meta.set(k(f), { ...previous,
+        registration:f.registration||previous.registration, model:f.model||previous.model,
+        year_built:f.year_built??previous.year_built, operator:f.operator||previous.operator,
+        airline_iata:f.airline_iata||previous.airline_iata,
+        from:f.from||previous.from||null, to:f.to||previous.to||null,
+        route_status:f.route_status||previous.route_status,
+        route_source:f.route_source||previous.route_source,
+        route_plausible:f.route_plausible??previous.route_plausible,
+        photo:f.photo||previous.photo, photo_fallback:f.photo_fallback||previous.photo_fallback,
       });
     }
     // Ograniczamy pamięć tabletu po wielu godzinach pracy.
@@ -1150,8 +1187,8 @@ function showPowerState() {
   if(stopped) {
     el('status').textContent=offNight?'🌙 Przerwa 00:00–06:00':'⏸ Radar wyłączony';
     el('status').className='pill';
-    el('refreshInfo').textContent=offNight?'Noc: 0 zapytań FR24':'Stop: 0 zapytań FR24';
-    el('flights').innerHTML=`<div class="pauseNotice">${offNight?'Przerwa nocna: 00:00–06:00 (czas Polski)':'Radar zatrzymany ręcznie'}<br>Brak płatnych pobrań danych lotów.</div>`;
+    el('refreshInfo').textContent=offNight?'Noc: 0 zapytań API':'Stop: 0 zapytań API';
+    el('flights').innerHTML=`<div class="pauseNotice">${offNight?'Przerwa nocna: 00:00–06:00 (czas Polski)':'Radar zatrzymany ręcznie'}<br>Nie pobieramy danych lotów.</div>`;
   }
 }
 function stopFetching() {
@@ -1181,32 +1218,98 @@ window.addEventListener('storage',(e)=>{
   const next=e.newValue!=='off';if(next===powerOn)return;
   powerOn=next;if(!powerOn || nightNow())stopFetching();else {showPowerState();if(positionInFlight)restartAfterFlight=true;void pollPositions();}
 });
-// Użycie FR24 raportowane za ostatnie 30 dni. To NIE jest dokładne
-// saldo okresu abonamentowego; saldo pokazuje portal FR24.
-let lastUsageCheck=0;
-let usageInFlight=false;
-async function refreshCredits(force=false) {
-  if (!canPoll())return; // wyłączenie oznacza zero zapytań, także Usage
-  if(usageInFlight || (!force && Date.now()-lastUsageCheck<10*60*1000))return;
-  lastUsageCheck=Date.now();
-  usageInFlight=true;
-  try {
-    const res=await fetch('/api/fr24-usage',{cache:'no-store'});
-    if(!res.ok)throw new Error('HTTP '+res.status);
-    const j=await res.json();
-    if(!Number.isFinite(j.credits_30d))throw new Error('brak danych');
-    el('creditsUsed').textContent=`Kredyty 30 dni: ${j.credits_30d.toLocaleString('pl-PL')}`;
-    const fetchedAt = Date.parse(j.updated || '');
-    const time = Number.isFinite(fetchedAt)
-      ? new Date(fetchedAt).toLocaleTimeString('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit'}) : '—';
-    el('creditsLeft').textContent = `Sprawdzono: ${time}`;
-    el('creditsLeft').title = `Raport z ostatnich 30 dni; odczyt ${time} czasu polskiego. To nie saldo bieżącego abonamentu.`;
-    el('creditsUsed').title='Zużycie z ostatnich 30 dni na koncie, nie saldo aktualnego okresu';
-  } catch {
-    if(el('creditsUsed').textContent==='Kredyty: —') el('creditsUsed').textContent='Kredyty: sprawdź portal FR24';
-  } finally {usageInFlight=false;}
+// Automat FR24 uzupełnia TYLKO trasy, nigdy pozycje. Wymaga odrębnej zgody
+// dostawcy + centralnego, dziennego limitu w D1. Bez nich ZERO żądań FR24.
+const AUTO_KEY = 'radar-fr24-auto-optout-v21_1';
+let autoPreferred = true; // domyślnie automat, bez ręcznego włączania przy każdej wizycie
+try { autoPreferred = localStorage.getItem(AUTO_KEY) !== 'off'; } catch {}
+let autoReady = false;
+let autoReason = 'Sprawdzam konfigurację FR24…';
+let autoDailySpent = 0;
+let autoDailyLimit = 0;
+let autoLastStatus = 0;
+let autoPending = false;
+let autoNextAttempt = 0;
+let routeState = new Map();
+function renderSourceMode(){
+  const active = autoPreferred && autoReady;
+  el('fr24Source').classList.toggle('selected', active);
+  el('fr24Source').setAttribute('aria-pressed',String(autoPreferred));
+  el('fr24Source').textContent = !autoPreferred ? 'FR24: PAUZA'
+     : active ? 'FR24: AUTO ✓' : 'FR24: NIEDOSTĘPNE';
+  el('fr24Source').title = !autoPreferred ? 'Automatyczne pobieranie tras wyłączone na tym tablecie'
+     : active ? 'Automatyczne sprawdzanie nowych tras FR24. Kliknij, aby zatrzymać.'
+     : autoReason;
+  el('creditsCheck').disabled = false;
+  el('creditsUsed').textContent = `FR24 auto: ${autoDailySpent}/${autoDailyLimit||'—'} kr.`;
+  el('creditsUsed').title = 'Szacunkowe dzienne zużycie automatycznego sprawdzania tras FR24; nie jest to saldo konta';
+  el('creditsLeft').textContent = active ? 'Tryb automatyczny' : (!autoPreferred ? 'Pauza lokalna' : autoReason);
+  el('creditsLeft').title = 'Stan automatu FR24, nie raport całego konta';
+  renderCenter();
 }
-el('creditsCheck').addEventListener('click',()=>void refreshCredits(true));
+function autoRouteIdentity(f){return [String(f.flight||'').trim().toUpperCase(),String(f.hex||'').trim().toUpperCase()].join('|');}
+async function refreshAutoStatus(force=false){
+  if(!force && Date.now()-autoLastStatus<10*60_000)return;
+  autoLastStatus=Date.now();
+  try{
+    const response=await fetch('/api/fr24-auto', {cache:'no-store'});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const data=await response.json();
+    autoReady=Boolean(data.enabled);
+    autoReason=String(data.reason||'Brak uprawnienia lub zabezpieczenia');
+    autoDailySpent=Number(data.daily_used)||0;
+    autoDailyLimit=Number(data.daily_budget)||0;
+  }catch{autoReady=false;autoReason='Nie udało się sprawdzić FR24 auto';}
+  renderSourceMode();
+}
+el('fr24Source').addEventListener('click',()=>{
+  autoPreferred=!autoPreferred;
+  try{localStorage.setItem(AUTO_KEY,autoPreferred?'on':'off')}catch{}
+  renderSourceMode();
+  if(autoPreferred){void refreshAutoStatus(true).then(()=>void autoRoutesIfNeeded(requestEpoch));}
+});
+el('creditsCheck').addEventListener('click',()=>{void refreshAutoStatus(true);});
+async function autoRoutesIfNeeded(epoch){
+  if(!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||autoPending||Date.now()<autoNextAttempt)return;
+  const now=Date.now();
+  const needs=current.filter(f=>{
+    const id=autoRouteIdentity(f),prev=routeState.get(id)||0;
+    return /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
+      && !f.from && !f.to && !meta.get(k(f))?.from && !meta.get(k(f))?.to
+      && now>prev;
+  }).slice(0,3);
+  if(!needs.length)return;
+  autoPending=true;
+  const selectedIds=needs.map(autoRouteIdentity);
+  try{
+    const response=await fetch('/api/fr24-auto',{
+      method:'POST',cache:'no-store',headers:{'content-type':'application/json'},
+      body:JSON.stringify({aircraft:needs.map(f=>({callsign:f.flight,hex:f.hex,registration:f.registration}))})
+    });
+    const data=await response.json();
+    if(!response.ok){autoNextAttempt=Date.now()+10*60_000;return;}
+    autoDailySpent=Number(data.daily_used)||0;
+    autoDailyLimit=Number(data.daily_budget)||autoDailyLimit;
+    if(data.deferred){autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;return;}
+    autoNextAttempt=Date.now()+Math.max(30,Number(data.next_request_seconds)||45)*1000;
+    const byId=new Map((data.routes||[]).map(r=>[String(r.callsign||'').toUpperCase()+'|'+String(r.hex||'').toUpperCase(),r]));
+    for(let i=0;i<needs.length;i++){
+      const f=needs[i], id=selectedIds[i], found=byId.get(id);
+      routeState.set(id,Date.now()+(found?.from||found?.to?45:15)*60_000);
+      if(!found || !(found.from||found.to))continue;
+      if(epoch!==requestEpoch||!canPoll())continue;
+      const prev=meta.get(k(f))||{};
+      meta.set(k(f),{...prev,
+        from:found.from||prev.from||null,to:found.to||prev.to||null,
+        flight_number:found.flight_number||prev.flight_number||null,
+        route_source:'Flightradar24 API',route_status:'bieżący rejs (FR24)'});
+    }
+    if(epoch===requestEpoch && canPoll()){
+      cardKeys='';paintCards(true);void enrichAirports();
+    }
+  }catch{autoNextAttempt=Date.now()+5*60_000;}
+  finally{autoPending=false;renderSourceMode();}
+}
 async function pollPositions() {
   clearTimeout(timer);
   if (!canPoll()) {showPowerState();return;}
@@ -1222,27 +1325,37 @@ async function pollPositions() {
   el('status').textContent = 'Aktualizacja…';
   try {
     const res = await fetch(apiUrl('positions'),
-      { cache:'no-store', signal:controller.signal });
+      { cache:'no-store', signal:controller.signal,
+        headers:sourceMode==='fr24'?{'X-Radar-Pin':fr24Pin}:{} });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    if (!res.ok) {
+      if(sourceMode==='fr24' && (res.status===403 || res.status===503)) {
+        const reason=data.detail||data.error||`HTTP ${res.status}`;
+        changeMode('free');
+        el('status').textContent='⚠ FR24: '+reason;
+        el('status').className='pill bad';
+        return;
+      }
+      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+    }
     if (epoch !== requestEpoch || serial !== pollSerial || !canPoll()) return;
     if(data.paused){stopFetching();return;}
     updateVisuals(data);
     next = pollingInterval();
-    el('status').textContent = `● Radar działa · ${data.source || 'FR24'}`;
+    el('status').textContent = `● Radar działa · ${data.source || 'ADS-B'}`;
     el('status').className = 'pill';
     void enrichIfNeeded(epoch);
     void enrichAgeIfNeeded(epoch);
-    void refreshCredits();
+    void autoRoutesIfNeeded(epoch);
     void enrichAirports();
   } catch (error) {
     if (epoch !== requestEpoch || serial !== pollSerial || error.name === 'AbortError') return;
     el('status').textContent = '⚠ Brak połączenia';
     el('status').className = 'pill bad';
-    el('refreshInfo').textContent = 'FR24: ponowna próba za 60 s';
+    el('refreshInfo').textContent = `${sourceMode==='fr24'?'FR24':'ADS-B'}: ponowna próba za ${Math.max(60,providerMinimumMs/1000)} s`;
     el('refreshInfo').className = 'speed';
     // Spowolnij próby po błędach lub limitach API.
-    next = Math.max(idleMs,60000);
+    next = Math.max(idleMs,providerMinimumMs,60000);
     if (!current.length) el('flights').innerHTML = `<div class="empty">Błąd pobierania danych: ${escapeHtml(error.message)}</div>`;
   } finally {
     positionInFlight = false;
@@ -1260,12 +1373,14 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
   center = newCenter;
   activeMs = newActiveMs;
   idleMs = newIdleMs;
+
   el('settingsError').textContent = '';
   el('radiusInput').value = String(radius);
   el('latitudeInput').value = formatCoord(center.lat);
   el('longitudeInput').value = formatCoord(center.lon);
   el('activeIntervalInput').value = String(activeMs / 1000);
   el('idleIntervalInput').value = String(idleMs / 1000);
+  
   renderCenter();
   try {
     localStorage.setItem('radar-zaborow-radius', String(radius));
@@ -1273,10 +1388,11 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
     localStorage.setItem('radar-zaborow-lon', String(center.lon));
     localStorage.setItem('radar-zaborow-fr24-active-seconds-v20_2', String(activeMs / 1000));
     localStorage.setItem('radar-zaborow-fr24-idle-seconds-v20_2', String(idleMs / 1000));
+
   } catch {}
   if (!changedArea) {
     const currentInterval = pollingInterval();
-    el('refreshInfo').textContent = `FR24 co ${currentInterval/1000} s · ruch ikon co 1 s`;
+    el('refreshInfo').textContent = `${sourceMode==='fr24'?'FR24':'ADS-B'} co ${currentInterval/1000} s · ruch ikon co 1 s`;
     // Zmiana interwału nie rozpoczyna nowego płatnego zapytania, a jedynie
     // planuje następne. Żadne dodatkowe timery nie zostają w tle.
     if(!positionInFlight) schedule(currentInterval);
@@ -1287,6 +1403,7 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
   current = [];
   positionsReceivedMs = 0;
   meta.clear();
+  routeState.clear();
   lastDetailAttempt = 0;
   if (positionInFlight) restartAfterFlight=true;
   if (positionAbort) positionAbort.abort();
@@ -1316,13 +1433,15 @@ el('settingsForm').addEventListener('submit', event => {
   const rawIdle = el('idleIntervalInput').value.trim();
   const interval = Number(rawInterval);
   const idle = Number(rawIdle);
+
   if (!/^\d+(?:\.\d{1,2})?$/.test(rawRadius) || !goodRadius(newRadius)) {
     el('settingsError').textContent = 'Podaj promień 1–200 km (np. 12,5).';
   } else if (lat === null || lon === null) {
     el('settingsError').textContent = 'Nieprawidłowe współrzędne. Podaj stopnie dziesiętne lub stopnie, minuty i sekundy.';
   } else if (!/^\d+$/.test(rawInterval) || !goodInterval(interval)
-    || !/^\d+$/.test(rawIdle) || !goodInterval(idle)) {
-    el('settingsError').textContent = 'Podaj odstępy 30–900 s; animacja zawsze działa co 1 s.';
+    || !/^\d+$/.test(rawIdle) || !goodInterval(idle)
+    ) {
+    el('settingsError').textContent = 'ADS-B: 30–900 s; animacja co 1 s.';
   } else {
     applySettings(newRadius, {lat, lon}, interval * 1000, idle * 1000);
   }
@@ -1365,10 +1484,11 @@ setInterval(() => {
   }
 }, ANIMATION_MS);
 radarPoints();
-// Nawet gdy FR24 chwilowo nie zwraca samolotów, odczyt usage ponawiamy
-// nie częściej niż co 10 minut (o ile radar jest włączony).
-setInterval(() => {if(canPoll())void refreshCredits();}, 60_000);
-if(canPoll()){void pollPositions();void refreshCredits();} else showPowerState();
-</script>
+// Tylko status licznika w D1; samo sprawdzenie nie pobiera kredytów FR24.
+setInterval(() => {if(canPoll())void refreshAutoStatus();}, 60_000);
+renderSourceMode();
+void refreshAutoStatus(true);
+if(canPoll())void pollPositions();else showPowerState();
+  </script>
 </body>
 </html>
