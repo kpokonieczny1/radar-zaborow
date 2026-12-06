@@ -4,6 +4,7 @@
 
 - Rozróżniamy faktyczny limit **ADSB.lol HTTP 429**, odmowę **HTTP 403** i błąd sieciowy/timeout. Wcześniej wszystkie błędy pośrednio oznaczano jako „przerwa po limicie”, nawet jeśli nie nastąpiło przekroczenie limitu.
 - Przestrzegamy nagłówka `Retry-After` (liczba sekund lub data HTTP) i przekazujemy `retry_seconds` do interfejsu. Radar nie odpyta ponownie ADSB.lol przed zakończeniem zalecanej przerwy (z zastrzeżeniem, że wielu niezależnych odwiedzających może nadal korzystać z innych izolatów).
+- W ramach pojedynczego izolatu Cloudflare równoczesne żądania o ten sam obszar są scalane do jednego zapytania ADSB.lol. Nie jest to globalna blokada we wszystkich centrach danych Cloudflare.
 - Po pomyślnym zapytaniu zapamiętujemy **ostatni znany odczyt na maksymalnie 10 minut**. Przy czasowym błędzie API pokazujemy go z komunikatem `NIEAKTUALNE`, przygaszonymi ikonami i **bez dalszego szacowania ich ruchu**. Gdy nie ma jeszcze żadnego poprawnego odczytu, pokazujemy dokładny powód problemu i planowaną próbę.
 - Na czas nieaktualnych danych automatyczne uzupełnianie tras FR24 jest wstrzymane, aby nie ponosić kosztów dla starych lotów.
 - Nie zwiększamy częstotliwości żądań ADSB.lol ani płatnego FR24. Nadal obowiązuje istniejący dzienny limit 250 szacowanych kredytów FR24. Tryb OpenSky pozostaje wyłączony.
