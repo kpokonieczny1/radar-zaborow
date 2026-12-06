@@ -1,4 +1,4 @@
-// Radar Zaborów 21.8: pozycje ADSB.lol, ostrożna obsługa limitów i danych archiwalnych; FR24 tylko do tras.
+// Radar Zaborów 21.9: pozycje adsb.fi v3 / rezerwowo ADSB.lol; FR24 tylko do tras.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
@@ -34,7 +34,7 @@ function normalizeAdsb(row){
   return {...flightBase(row),lat:num(row.lat),lon:num(row.lon),altitude_m:alt===null?null:Math.round(alt*.3048),speed_kmh:speed===null?null:Math.round(speed*1.852),track:heading,kind:classify(row.t,row.category),km:0};
 }
 // Token OAuth przechowywany wyłącznie w pamięci izolatu, bez wycieku do frontendu/cache.
-let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0,openSkyLastError='',adsbLastError='';
+let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0,adsbfiBlockedUntil=0,openSkyLastError='',adsbLastError='',adsbfiLastError='';
 function openSkyNetworkError(error,stage,timeoutMs){
   const message=String(error?.message||error||'nieznany błąd');
   const timedOut=error?.name==='TimeoutError'||/timeout|timed out/i.test(message);
@@ -70,6 +70,49 @@ async function getOpenSky(env,a){
     return {source:'OpenSky',flights:rows,ttl:25,next_poll_seconds:30,source_credits_remaining:num(r.headers.get('x-rate-limit-remaining'))};
   }catch(e){openSkyLastError=String(e?.message||e);if(!openSkyBlockedUntil||Date.now()>openSkyBlockedUntil)openSkyBlockedUntil=Date.now()+180000;throw e;}
 }
+// adsb.fi v3 jest zgodne z readsb/ADSB.lol: pole ac, pozycje lat/lon,
+// prędkość gs (węzły), wysokość alt_baro (stopy).
+// Warunki źródła: wyłącznie osobisty, niekomercyjny użytek, atrybucja adsb.fi.
+function adsbfiFailure(message,retrySeconds,status=null){
+  const seconds=Math.min(86400,Math.max(60,Math.ceil(Number(retrySeconds)||180)));
+  adsbfiBlockedUntil=Date.now()+seconds*1000;
+  adsbfiLastError=message;
+  const error=new Error(message);error.retrySeconds=seconds;error.providerStatus=status;
+  return error;
+}
+async function getAdsbFi(env,a){
+  if(Date.now()<adsbfiBlockedUntil){
+    const error=new Error(adsbfiLastError||'adsb.fi: przerwa w dostępie');
+    error.retrySeconds=Math.max(1,Math.ceil((adsbfiBlockedUntil-Date.now())/1000));
+    throw error;
+  }
+  const radiusNm=Math.max(1,Math.min(250,Math.ceil(a.radius/1.852)+1));
+  const url='https://opendata.adsb.fi/api/v3/lat/'+a.lat.toFixed(5)+'/lon/'+a.lon.toFixed(5)+'/dist/'+radiusNm;
+  let r;
+  try{
+    r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(9000)});
+  }catch(e){
+    const timeout=e?.name==='TimeoutError'||/timeout|timed out/i.test(String(e?.message||''));
+    throw adsbfiFailure(timeout?'adsb.fi: przekroczono czas odpowiedzi (9 s)':
+      'adsb.fi: błąd połączenia',timeout?120:180);
+  }
+  if(!r.ok){
+    if(r.status===429)throw adsbfiFailure('adsb.fi: limit zapytań HTTP 429',
+      retryAfterSeconds(r.headers,600),429);
+    if(r.status===403)throw adsbfiFailure('adsb.fi: odmowa dostępu HTTP 403 (możliwa blokada IP Cloudflare)',
+      retryAfterSeconds(r.headers,1800),403);
+    throw adsbfiFailure('adsb.fi: błąd HTTP '+r.status,r.status>=500?180:300,r.status);
+  }
+  let data;
+  try{data=await r.json();}catch{throw adsbfiFailure('adsb.fi: niepoprawny JSON',180);}
+  if(!Array.isArray(data?.ac))throw adsbfiFailure('adsb.fi: błędny format odpowiedzi',180);
+  const rows=data.ac.map(normalizeAdsb).filter(f=>inside(f,a)).sort((x,y)=>x.km-y.km);
+  adsbfiLastError='';
+  // 30 sekund podczas ruchu, 60 sekund bez lotów; pojedynczy izolat Cloudflare
+  // współdzieli równoległe odczyty jednego obszaru.
+  return {source:'adsb.fi',flights:rows,ttl:28,next_poll_seconds:30,source_credits_remaining:null};
+}
+
 // Header Retry-After bywa liczbą sekund albo datą HTTP.
 function retryAfterSeconds(h, fallback){
   const value=h?.get?.('retry-after');
@@ -128,11 +171,28 @@ async function loadFreePositions(ctx,a){
   const cached=await getCache(ctx,'free',a);
   if(cached)return {...cached,cache_hit:true};
   try{
-    const result=await getAdsb(ctx.env||{},a);
+    // adsb.fi jest źródłem domyślnym, ADSB.lol wyłącznie rezerwowym.
+    // Nie traktujemy poprawnej pustej listy jako awarii ani nie wywołujemy
+    // równocześnie dwóch dostawców.
+    let result=null,primaryError=null;
+    try{result=await getAdsbFi(ctx.env||{},a);}
+    catch(e){primaryError=e;}
+    if(!result){
+      try{result=await getAdsb(ctx.env||{},a);}
+      catch(backupError){
+        const error=new Error((primaryError?.message||'adsb.fi: brak odpowiedzi')+
+          '; '+String(backupError?.message||'ADSB.lol: brak odpowiedzi'));
+        // Spróbuj ponownie wtedy, gdy chociaż jeden dostawca może już
+        // odpowiedzieć; bez wcześniejszych zapytań w trakcie cooldownów.
+        error.retrySeconds=Math.max(60,Math.min(Number(primaryError?.retrySeconds)||180,
+          Number(backupError?.retrySeconds)||180));
+        throw error;
+      }
+    }
     const snapshot={source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
       flights:result.flights,count:result.flights.length,inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
       next_poll_seconds:result.next_poll_seconds,source_credits_remaining:result.source_credits_remaining,
-      warning:null,credits_estimate:0,cache_hit:false,stale:false};
+      warning:primaryError?String(primaryError.message||primaryError):null,credits_estimate:0,cache_hit:false,stale:false};
     await putCache(ctx,'free',a,snapshot,result.ttl);
     // Oddzielny, maks. 10-minutowy zapis ostatniego poprawnego odczytu.
     // Nie udajemy, że stare dane są bieżące: frontend je oznacza i nie animuje.
