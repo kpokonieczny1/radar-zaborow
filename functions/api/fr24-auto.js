@@ -1,4 +1,4 @@
-// Radar Zaborów 21.5 — FR24 auto routes, conditional on explicit FR24 written permission.
+// Radar Zaborów 21.6 — FR24 auto routes, conditional on explicit FR24 written permission.
 // This endpoint NEVER retrieves FR24 flight positions to be displayed as positions.
 // Fail CLOSED unless BOTH enable flags and Cloudflare D1 binding are set.
 const URL_FR24='https://fr24api.flightradar24.com/api/flight-summary/light';
