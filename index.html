@@ -4,12 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 20.2 · odświeżanie adaptacyjne</title>
+  <title>Radar Zaborów 21.2 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
     body{margin:0 auto;padding:20px;max-width:1440px}
     h1{margin:0;font-size:clamp(25px,3.2vw,36px)}
+    .versionLabel{display:inline-block;font-size:12px;vertical-align:middle;line-height:1;border:1px solid #45637e;border-radius:20px;padding:5px 8px;color:#afd4f3;background:#152b44;font-weight:600;letter-spacing:.02em}
     h2{font-size:19px;margin:0}
     .sub,.muted{color:#a8bdd2}
     .sub{margin:5px 0 0;font-size:14px}
@@ -339,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 20.2: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.2: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -367,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów</h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.2">21.2</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -1277,7 +1278,7 @@ async function autoRoutesIfNeeded(epoch){
     return /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
       && !f.from && !f.to && !meta.get(k(f))?.from && !meta.get(k(f))?.to
       && now>prev;
-  }).slice(0,3);
+  }).slice(0,1); // Jeden callsign na zapytanie FR24: limit=3 nie wypiera innych lotów.
   if(!needs.length)return;
   autoPending=true;
   const selectedIds=needs.map(autoRouteIdentity);

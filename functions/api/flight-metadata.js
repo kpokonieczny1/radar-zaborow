@@ -1,4 +1,4 @@
-// Radar Zaborów 20.0: wyłącznie darmowe zdjęcia. Zero żądań do FR24.
+// Radar Zaborów 21.2: wyłącznie darmowe zdjęcia. Zero żądań do FR24.
 const response=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const upper=x=>typeof x==='string'?x.trim().toUpperCase():'';
 const allowed=(s)=>{try{const u=new URL(s);return u.protocol==='https:'&&['planespotters.net','plnspttrs.net'].some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null;}catch{return null;}};
@@ -20,7 +20,7 @@ async function photo(p,ctx){
       if(thumb&&link){result={thumbnail:thumb,link,source:'Planespotters.net',photographer:typeof row.photographer==='object'?row.photographer?.name||'Autor':row.photographer||'Autor'};break;}
     }catch{}
   }
-  if(c&&ctx.waitUntil)try{ctx.waitUntil(c.put(req,new Response(JSON.stringify(result),{headers:{'content-type':'application/json','cache-control':'public,max-age=21600'}})).catch(()=>{}));}catch{}
+  if(c&&ctx.waitUntil)try{ctx.waitUntil(c.put(req,new Response(JSON.stringify(result),{headers:{'content-type':'application/json','cache-control':`public,max-age=${result ? 21600 : 600}`}})).catch(()=>{}));}catch{}
   return result;
 }
 export async function onRequestPost(ctx){

@@ -1,4 +1,12 @@
-# Radar Zaborów 21.1 — automat hybrydowy (warunkowy)
+# Radar Zaborów 21.2 — radar hybrydowy ADS-B / FR24
+
+## Zmiany 21.2
+
+- Ujednolicono numer wersji w tytule, interfejsie i modułach API.
+- Automat FR24 wysyła jeden callsign na zapytanie `flight-summary/light` z limitem do 3 rekordów, aby wyniki dla innych lotów nie wypierały oczekiwanego rejsu.
+- Puste wyniki zdjęć Planespotters.net są odświeżane po 10 minutach zamiast po 6 godzinach; znalezione fotografie nadal są zapamiętywane na 6 godzin.
+- Nie zmieniono źródeł pozycji (OpenSky / ADSB.lol), ograniczenia do 250 oszacowanych kredytów dziennie ani minimalnej przerwy 45 s między płatnymi zapytaniami.
+- Wdrożenie wymaga włączonego automatycznego publikowania z gałęzi `main` w Cloudflare Pages albo ręcznego wdrożenia.
 
 ## Najważniejsze
 

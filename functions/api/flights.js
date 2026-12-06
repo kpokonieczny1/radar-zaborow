@@ -1,4 +1,4 @@
-// Radar Zaborów 21.1: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
+// Radar Zaborów 21.2: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
