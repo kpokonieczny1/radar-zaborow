@@ -1408,13 +1408,20 @@ async function autoRoutesIfNeeded(epoch){
     if(!response.ok){autoNextAttempt=Date.now()+10*60_000;return;}
     autoDailySpent=Number(data.daily_used)||0;
     autoDailyLimit=Number(data.daily_budget)||autoDailyLimit;
-    if(data.deferred){autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;return;}
-    // Przepuszczamy pełne, darmowe dane pozycji przez dotychczasowy cykl ADS-B.
-    // Sam timer FR24 nie zwiększa częstotliwości odpłatnych zapytań.
-    autoNextAttempt=Date.now()+Math.max(AUTO_ROUTE_MIN_INTERVAL_MS,(Math.max(30,Number(data.next_request_seconds)||45)*1000));
+    const deferred=Boolean(data.deferred);
+    if(deferred){
+      autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;
+    }else{
+      // Ogranicz częstość zapytań płatnych do rytmu dotychczasowego ADS-B.
+      autoNextAttempt=Date.now()+Math.max(AUTO_ROUTE_MIN_INTERVAL_MS,
+        Math.max(30,Number(data.next_request_seconds)||45)*1000);
+    }
     const byId=new Map((data.routes||[]).map(r=>[String(r.callsign||'').toUpperCase()+'|'+String(r.hex||'').toUpperCase(),r]));
     for(let i=0;i<needs.length;i++){
       const f=needs[i], id=selectedIds[i], found=byId.get(id);
+      // Przy odroczeniu część tras może pochodzić z bezpłatnego cache D1.
+      // Nie zapisuj negatywnego wyniku dla lotów, które jeszcze czekają na FR24.
+      if(deferred && !(found?.from||found?.to))continue;
       routeState.set(id,Date.now()+(found?.from||found?.to?45:15)*60_000);
       if(epoch!==requestEpoch||!canPoll())continue;
       if(!found || !(found.from||found.to)){
