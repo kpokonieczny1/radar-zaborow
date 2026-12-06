@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 21.6 · radar hybrydowy ADS-B / FR24</title>
+  <title>Radar Zaborów 21.7 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
@@ -340,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 21.6: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.7: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -368,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.6">21.6</span></h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.7">21.7</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -1203,6 +1203,7 @@ function showPowerState() {
   }
 }
 function stopFetching() {
+  clearAutoRouteTimer();
   requestEpoch++;
   clearTimeout(timer);timer=null;
   restartAfterFlight = false;
@@ -1241,7 +1242,22 @@ let autoDailyLimit = 0;
 let autoLastStatus = 0;
 let autoPending = false;
 let autoNextAttempt = 0;
+let autoRouteTimer = null;
+const AUTO_ROUTE_MIN_INTERVAL_MS = 180000; // nie częściej niż dotychczasowe odczyty ADS-B (~180 s)
 let routeState = new Map();
+function clearAutoRouteTimer(){
+  clearTimeout(autoRouteTimer);
+  autoRouteTimer=null;
+}
+function scheduleAutoRoutes(epoch, extraDelay=0){
+  clearAutoRouteTimer();
+  if(!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||!current.length)return;
+  const delay=Math.max(0,extraDelay,autoNextAttempt-Date.now());
+  autoRouteTimer=setTimeout(()=>{
+    autoRouteTimer=null;
+    if(epoch===requestEpoch)void autoRoutesIfNeeded(epoch);
+  },delay);
+}
 function renderSourceMode(){
   const active = autoPreferred && autoReady;
   el('fr24Source').classList.toggle('selected', active);
@@ -1272,16 +1288,21 @@ async function refreshAutoStatus(force=false){
     autoDailyLimit=Number(data.daily_budget)||0;
   }catch{autoReady=false;autoReason='Nie udało się sprawdzić FR24 auto';}
   renderSourceMode();
+  // Konfiguracja FR24 często dociera PO pierwszym zestawie pozycji.
+  // Wtedy uruchom automatyczne trasy bez ręcznego „Odśwież”.
+  scheduleAutoRoutes(requestEpoch);
 }
 el('fr24Source').addEventListener('click',()=>{
   autoPreferred=!autoPreferred;
   try{localStorage.setItem(AUTO_KEY,autoPreferred?'on':'off')}catch{}
   renderSourceMode();
-  if(autoPreferred){void refreshAutoStatus(true).then(()=>void autoRoutesIfNeeded(requestEpoch));}
+  if(!autoPreferred)clearAutoRouteTimer();
+  else void refreshAutoStatus(true);
 });
 el('creditsCheck').addEventListener('click',()=>{void refreshAutoStatus(true);});
 async function autoRoutesIfNeeded(epoch){
-  if(!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||autoPending||Date.now()<autoNextAttempt)return;
+  if(epoch!==requestEpoch||!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||autoPending)return;
+  if(Date.now()<autoNextAttempt){scheduleAutoRoutes(epoch);return;}
   const now=Date.now();
   const needs=current.filter(f=>{
     const id=autoRouteIdentity(f),prev=routeState.get(id)||0;
@@ -1290,6 +1311,7 @@ async function autoRoutesIfNeeded(epoch){
       && now>prev;
   }).slice(0,3); // Trzy callsigny w jednym zapytaniu: limit=6 chroni przed wypieraniem wyników.
   if(!needs.length)return;
+  clearAutoRouteTimer();
   autoPending=true;
   const selectedIds=needs.map(autoRouteIdentity);
   try{
@@ -1302,7 +1324,9 @@ async function autoRoutesIfNeeded(epoch){
     autoDailySpent=Number(data.daily_used)||0;
     autoDailyLimit=Number(data.daily_budget)||autoDailyLimit;
     if(data.deferred){autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;return;}
-    autoNextAttempt=Date.now()+Math.max(30,Number(data.next_request_seconds)||45)*1000;
+    // Przepuszczamy pełne, darmowe dane pozycji przez dotychczasowy cykl ADS-B.
+    // Sam timer FR24 nie zwiększa częstotliwości odpłatnych zapytań.
+    autoNextAttempt=Date.now()+Math.max(AUTO_ROUTE_MIN_INTERVAL_MS,(Math.max(30,Number(data.next_request_seconds)||45)*1000));
     const byId=new Map((data.routes||[]).map(r=>[String(r.callsign||'').toUpperCase()+'|'+String(r.hex||'').toUpperCase(),r]));
     for(let i=0;i<needs.length;i++){
       const f=needs[i], id=selectedIds[i], found=byId.get(id);
@@ -1323,7 +1347,13 @@ async function autoRoutesIfNeeded(epoch){
       cardKeys='';paintCards(true);void enrichAirports();
     }
   }catch{autoNextAttempt=Date.now()+5*60_000;}
-  finally{autoPending=false;renderSourceMode();}
+  finally{
+    autoPending=false;
+    renderSourceMode();
+    // Po deferred lub po pierwszej partii 3 lotów ponów automatycznie.
+    // Nie wymuszamy ponownego pobrania pozycji ADS-B.
+    if(epoch===requestEpoch)scheduleAutoRoutes(epoch);
+  }
 }
 async function pollPositions() {
   clearTimeout(timer);
@@ -1413,6 +1443,7 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
     if(!positionInFlight) schedule(currentInterval);
     return;
   }
+  clearAutoRouteTimer();
   requestEpoch++;
   cardKeys = '';
   current = [];
