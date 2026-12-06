@@ -1,4 +1,4 @@
-// Radar Zaborów 21.2 — FR24 auto routes, conditional on explicit FR24 written permission.
+// Radar Zaborów 21.3 — FR24 auto routes, conditional on explicit FR24 written permission.
 // This endpoint NEVER retrieves FR24 flight positions to be displayed as positions.
 // Fail CLOSED unless BOTH enable flags and Cloudflare D1 binding are set.
 const URL_FR24='https://fr24api.flightradar24.com/api/flight-summary/light';
@@ -66,9 +66,9 @@ export async function onRequestPost(ctx){
       else pending.push(a);
     }
     if(!pending.length)return result({routes:out,cache_hit:true,next_request_seconds:45,...await daily(e)});
-    // One query max, 3 returned rows max: flight-summary/light <=2 credits/row for this 24-hour window.
-    // Reserve conservatively 6 credits BEFORE calling FR24, atomically in D1 across all clients.
-    const dayLimit=budget(e),reserve=6,stamp2=now();
+    // One batched query for up to 3 callsigns. At most 6 rows x 2 credits (last 24 h).
+    // Atomically reserve the worst-case 12 credits BEFORE calling FR24.
+    const dayLimit=budget(e),reserve=12,stamp2=now();
     if(dayLimit<reserve)return result({routes:out,deferred:true,retry_seconds:3600,...await daily(e)});
     const reservation=await e.RADAR_DB.prepare(`INSERT INTO radar_fr24_budget(day,spent,next_at) VALUES (?,?,?)
       ON CONFLICT(day) DO UPDATE SET spent=spent+excluded.spent,next_at=excluded.next_at
@@ -82,7 +82,7 @@ export async function onRequestPost(ctx){
     const from=new Date(Date.now()-24*3600_000).toISOString().slice(0,19),to=new Date().toISOString().slice(0,19);
     const u=new URL(URL_FR24);u.searchParams.set('flight_datetime_from',from);u.searchParams.set('flight_datetime_to',to);
     u.searchParams.set('callsigns',[...new Set(pending.map(a=>a.callsign))].join(','));
-    u.searchParams.set('limit','3');u.searchParams.set('sort','desc');
+    u.searchParams.set('limit','6');u.searchParams.set('sort','desc');
     const res=await fetch(u,{headers:{Authorization:'Bearer '+e.FR24_API_TOKEN,'Accept-Version':'v1',Accept:'application/json'},signal:AbortSignal.timeout(10000)});
     if(!res.ok)return result({error:'FR24 flight-summary/light HTTP '+res.status},502);
     const jsonData=await res.json();
