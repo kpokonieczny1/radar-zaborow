@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 21.6 · radar hybrydowy ADS-B / FR24</title>
+  <title>Radar Zaborów 21.7 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
@@ -340,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 21.6: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.7: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -368,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.6">21.6</span></h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.7">21.7</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -497,7 +497,7 @@ const DEG = Math.PI / 180;
 const IDLE_MS = 300000;
 const ANIMATION_MS = 1000;
 const MAX_PREDICTION_MS = 175000; // ADSB.lol odświeża co ~180 s; przez 175 s pokazujemy szacowany ruch, nie pomiar
-const METADATA_MS = 90000;      // zdjęcia i trasy najwyżej raz na 90 s
+const METADATA_MS = 90000;      // metadane/zdjęcia najwyżej raz na 90 s (trasy FR24 mają oddzielny timer)
 const NEW_PLANE_METADATA_MS = 15000;
 const el = id => document.getElementById(id);
 const clockTimeFormat = new Intl.DateTimeFormat('pl-PL', {timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
@@ -666,7 +666,7 @@ let idleMs = 60000;
 let fr24IntervalMs = 180000;
 let sourceMode = 'free'; // pozycje TYLKO z ADS-B, trasy FR24 opcjonalne i automatyczne
 let fr24Pin = ''; // wyłącznie w RAM, nie zapisujemy w localStorage
-let providerMinimumMs = 30000;
+let providerMinimumMs = 180000; // darmowe ADSB.lol standardowo odświeża co 180 s
 
 try {
   const savedRadius = Number(localStorage.getItem('radar-zaborow-radius'));
@@ -696,7 +696,7 @@ function renderCenter() {
     el(id).classList.toggle('isCurrent', selected);
     el(id).setAttribute('aria-pressed', String(selected));
   }
-  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ${sourceMode==='fr24'?'FR24 co '+fr24IntervalMs/1000+' s':'ADS-B '+idleMs/1000+'/'+activeMs/1000+' s'}`;
+  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ADS-B min. ${providerMinimumMs/1000} s`;
   const display = `${formatCoord(center.lat)}°, ${formatCoord(center.lon)}°`;
   el('centerSubtitle').textContent = `Samoloty · ${label} · ${display}`;
   el('radarCenterName').textContent = label === 'Własny środek' ? 'Środek' : label;
@@ -1039,10 +1039,19 @@ function updateVisuals(data) {
   // Każda odpowiedź wybranego źródła zastępuje poprzednią listę.
   current = Array.isArray(data.flights) ? data.flights : [];
   el('radiusInfo').textContent = `Promień: ${radius.toLocaleString('pl-PL')} km (poziomo)`;
-  const dt = new Date(data.updated);
-  el('time').textContent = 'Stan: ' + (Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString('pl-PL') : '—');
-  const received = Date.parse(data.updated || '');
-  positionsReceivedMs = Number.isFinite(received) ? received : Date.now();
+  const checkedAt=Date.now();
+  const updatedAt=Date.parse(data.updated||'');
+  const snapshotAt=Number.isFinite(updatedAt)?updatedAt:checkedAt;
+  // Czas widoczny zawsze w Polsce, niezależnie od ustawień tabletu.
+  // Czas danych (Cloudflare / ADSB.lol) i ostatnie sprawdzenie to dwie różne rzeczy.
+  const snapshotTime=clockTimeFormat.format(new Date(snapshotAt));
+  const checkedTime=clockTimeFormat.format(new Date(checkedAt));
+  const ageSeconds=Math.max(0,Math.round((checkedAt-snapshotAt)/1000));
+  el('time').textContent='Dane: '+snapshotTime+' · sprawdzono: '+checkedTime+' (PL)'
+    +(data.cache_hit?' · pamięć':'');
+  el('time').title='Dane ADS-B z '+snapshotTime+' (czas polski, '+ageSeconds
+    +' s temu). Sprawdzono o '+checkedTime+'. '+(data.cache_hit?'Wynik z pamięci podręcznej.':'Nowa odpowiedź API.');
+  positionsReceivedMs=snapshotAt;
   providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
   const visible = visiblePredictions();
   el('refreshInfo').textContent = `${data.source||'ADS-B'} · odczyt co ${pollingInterval()/1000} s · prognoza ruchu co 1 s, maks. 175 s`;
@@ -1095,7 +1104,7 @@ async function enrichIfNeeded(epoch) {
         route_source:f.route_source||previous.route_source,
         route_plausible:f.route_plausible??previous.route_plausible,
         photo:f.photo||previous.photo, photo_fallback:f.photo_fallback||previous.photo_fallback,
-        photo_status:f.photo_status||previous.photo_status,
+        photo_status:(f.photo||previous.photo)?'found':(f.photo_status||previous.photo_status),
       });
     }
     // Ograniczamy pamięć tabletu po wielu godzinach pracy.
@@ -1103,7 +1112,88 @@ async function enrichIfNeeded(epoch) {
     paintCards(true);
     void enrichAirports();
   } catch { /* dane pozycyjne będą działać niezależnie od metadanych */ }
-  finally { detailInFlight = false; }
+  finally {
+    detailInFlight = false;
+    // Jeśli połączenia Cloudflare → Planespotters są blokowane, sprawdź
+    // bezpośrednio w przeglądarce tabletu. Nie dotyka to płatnego FR24.
+    void browserPhotoFallback(epoch);
+  }
+}
+// Awaryjny odczyt zdjęć w przeglądarce (CORS Planespotters.net).
+// Zdjęcia tylko po konkretnym hex/rejestracji, z zachowaniem atrybucji.
+const photoDirectAttempts = new Map();
+let photoDirectBusy = false;
+let photoDirectBlockedUntil = 0;
+function planespotterLink(value){
+  try{
+    const u=new URL(String(value||''));
+    return u.protocol==='https:'&&['planespotters.net','plnspttrs.net']
+      .some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null;
+  }catch{return null;}
+}
+async function directPhoto(plane){
+  const hex=String(plane.hex||'').trim().toUpperCase().replace(/^~/,'');
+  const reg=String(plane.registration||'').trim().toUpperCase();
+  const urls=[
+    /^[A-F0-9]{6}$/.test(hex)?'https://api.planespotters.net/pub/photos/hex/'+encodeURIComponent(hex):null,
+    /^[A-Z0-9-]{3,15}$/.test(reg)?'https://api.planespotters.net/pub/photos/reg/'+encodeURIComponent(reg):null
+  ].filter(Boolean);
+  for(const url of urls){
+    try{
+      const response=await fetch(url,{mode:'cors',signal:AbortSignal.timeout(7000)});
+      if(response.status===403||response.status===429)return {blocked:true};
+      if(!response.ok)continue;
+      const data=await response.json();
+      const p=data?.photos?.[0];
+      const thumbnail=planespotterLink(p?.thumbnail_large?.src||p?.thumbnail?.src);
+      const link=planespotterLink(p?.link);
+      if(thumbnail&&link){
+        const photographer=typeof p.photographer==='object'?p.photographer?.name:p.photographer;
+        const photo={thumbnail,link,source:'Planespotters.net',photographer:photographer||'Autor'};
+        const small=planespotterLink(p?.thumbnail?.src);
+        return {photo,photo_fallback:small&&small!==thumbnail?{...photo,thumbnail:small}:null};
+      }
+    }catch{ /* brak CORS lub chwilowy błąd; nie blokuj radaru */ }
+  }
+  return null;
+}
+async function browserPhotoFallback(epoch){
+  if(photoDirectBusy||!canPoll()||epoch!==requestEpoch||Date.now()<photoDirectBlockedUntil)return;
+  const now=Date.now();
+  const photoKey=f=>{
+    const hex=String(f.hex||'').replace(/^~/,'').toUpperCase();
+    const reg=String(f.registration||'').trim().toUpperCase();
+    return /^[A-F0-9]{6}$/.test(hex)?hex:/^[A-Z0-9-]{3,15}$/.test(reg)?'reg:'+reg:'';
+  };
+  const candidates=current.filter(f=>{
+    const key=photoKey(f),m=meta.get(k(f))||{};
+    // Jedna zapasowa próba również przy „brak zdjęcia”: pozwala wychwycić
+    // błędny pusty wynik cache z Cloudflare, bez nieustannego odpytywania.
+    return Boolean(key)&&!m.photo&&now>(photoDirectAttempts.get(key)||0);
+  }).slice(0,4); // maksymalnie 4 maszyny, 2 równoległe próby
+  if(!candidates.length)return;
+  photoDirectBusy=true;
+  let index=0,changed=false;
+  await Promise.all(Array.from({length:Math.min(2,candidates.length)},async()=>{
+    while(index<candidates.length){
+      const plane=candidates[index++];
+      const key=photoKey(plane);
+      const noPhoto=meta.get(k(plane))?.photo_status==='not_found';
+      photoDirectAttempts.set(key,Date.now()+(noPhoto?60:10)*60_000);
+      const result=await directPhoto(plane);
+      if(result?.blocked){
+        photoDirectBlockedUntil=Date.now()+10*60_000;
+        break;
+      }
+      if(result?.photo && epoch===requestEpoch && current.some(f=>k(f)===k(plane))){
+        const previous=meta.get(k(plane))||{};
+        meta.set(k(plane),{...previous,...result,photo_status:'found'});
+        changed=true;
+      }
+    }
+  }));
+  photoDirectBusy=false;
+  if(changed&&epoch===requestEpoch&&canPoll())paintCards(true);
 }
 async function enrichAgeIfNeeded(epoch) {
   if (!canPoll() || ageBusy) return;
@@ -1203,6 +1293,7 @@ function showPowerState() {
   }
 }
 function stopFetching() {
+  clearAutoRouteTimer();
   requestEpoch++;
   clearTimeout(timer);timer=null;
   restartAfterFlight = false;
@@ -1241,7 +1332,22 @@ let autoDailyLimit = 0;
 let autoLastStatus = 0;
 let autoPending = false;
 let autoNextAttempt = 0;
+let autoRouteTimer = null;
+const AUTO_ROUTE_MIN_INTERVAL_MS = 180000; // nie częściej niż dotychczasowe odczyty ADS-B (~180 s)
 let routeState = new Map();
+function clearAutoRouteTimer(){
+  clearTimeout(autoRouteTimer);
+  autoRouteTimer=null;
+}
+function scheduleAutoRoutes(epoch, extraDelay=0){
+  clearAutoRouteTimer();
+  if(!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||!current.length)return;
+  const delay=Math.max(0,extraDelay,autoNextAttempt-Date.now());
+  autoRouteTimer=setTimeout(()=>{
+    autoRouteTimer=null;
+    if(epoch===requestEpoch)void autoRoutesIfNeeded(epoch);
+  },delay);
+}
 function renderSourceMode(){
   const active = autoPreferred && autoReady;
   el('fr24Source').classList.toggle('selected', active);
@@ -1258,7 +1364,10 @@ function renderSourceMode(){
   el('creditsLeft').title = 'Stan automatu FR24, nie raport całego konta';
   renderCenter();
 }
-function autoRouteIdentity(f){return [String(f.flight||'').trim().toUpperCase(),String(f.hex||'').trim().toUpperCase()].join('|');}
+function autoRouteIdentity(f){
+  const hex=String(f.hex||'').trim().toUpperCase().replace(/^~/,'');
+  return [String(f.flight||'').trim().toUpperCase(),/^[A-F0-9]{6}$/.test(hex)?hex:''].join('|');
+}
 async function refreshAutoStatus(force=false){
   if(!force && Date.now()-autoLastStatus<10*60_000)return;
   autoLastStatus=Date.now();
@@ -1272,16 +1381,21 @@ async function refreshAutoStatus(force=false){
     autoDailyLimit=Number(data.daily_budget)||0;
   }catch{autoReady=false;autoReason='Nie udało się sprawdzić FR24 auto';}
   renderSourceMode();
+  // Konfiguracja FR24 często dociera PO pierwszym zestawie pozycji.
+  // Wtedy uruchom automatyczne trasy bez ręcznego „Odśwież”.
+  scheduleAutoRoutes(requestEpoch);
 }
 el('fr24Source').addEventListener('click',()=>{
   autoPreferred=!autoPreferred;
   try{localStorage.setItem(AUTO_KEY,autoPreferred?'on':'off')}catch{}
   renderSourceMode();
-  if(autoPreferred){void refreshAutoStatus(true).then(()=>void autoRoutesIfNeeded(requestEpoch));}
+  if(!autoPreferred)clearAutoRouteTimer();
+  else void refreshAutoStatus(true);
 });
 el('creditsCheck').addEventListener('click',()=>{void refreshAutoStatus(true);});
 async function autoRoutesIfNeeded(epoch){
-  if(!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||autoPending||Date.now()<autoNextAttempt)return;
+  if(epoch!==requestEpoch||!autoPreferred||!autoReady||!canPoll()||sourceMode!=='free'||autoPending)return;
+  if(Date.now()<autoNextAttempt){scheduleAutoRoutes(epoch);return;}
   const now=Date.now();
   const needs=current.filter(f=>{
     const id=autoRouteIdentity(f),prev=routeState.get(id)||0;
@@ -1290,6 +1404,7 @@ async function autoRoutesIfNeeded(epoch){
       && now>prev;
   }).slice(0,3); // Trzy callsigny w jednym zapytaniu: limit=6 chroni przed wypieraniem wyników.
   if(!needs.length)return;
+  clearAutoRouteTimer();
   autoPending=true;
   const selectedIds=needs.map(autoRouteIdentity);
   try{
@@ -1301,11 +1416,20 @@ async function autoRoutesIfNeeded(epoch){
     if(!response.ok){autoNextAttempt=Date.now()+10*60_000;return;}
     autoDailySpent=Number(data.daily_used)||0;
     autoDailyLimit=Number(data.daily_budget)||autoDailyLimit;
-    if(data.deferred){autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;return;}
-    autoNextAttempt=Date.now()+Math.max(30,Number(data.next_request_seconds)||45)*1000;
+    const deferred=Boolean(data.deferred);
+    if(deferred){
+      autoNextAttempt=Date.now()+Math.max(30,Number(data.retry_seconds)||60)*1000;
+    }else{
+      // Ogranicz częstość zapytań płatnych do rytmu dotychczasowego ADS-B.
+      autoNextAttempt=Date.now()+Math.max(AUTO_ROUTE_MIN_INTERVAL_MS,
+        Math.max(30,Number(data.next_request_seconds)||45)*1000);
+    }
     const byId=new Map((data.routes||[]).map(r=>[String(r.callsign||'').toUpperCase()+'|'+String(r.hex||'').toUpperCase(),r]));
     for(let i=0;i<needs.length;i++){
       const f=needs[i], id=selectedIds[i], found=byId.get(id);
+      // Przy odroczeniu część tras może pochodzić z bezpłatnego cache D1.
+      // Nie zapisuj negatywnego wyniku dla lotów, które jeszcze czekają na FR24.
+      if(deferred && !(found?.from||found?.to))continue;
       routeState.set(id,Date.now()+(found?.from||found?.to?45:15)*60_000);
       if(epoch!==requestEpoch||!canPoll())continue;
       if(!found || !(found.from||found.to)){
@@ -1323,7 +1447,13 @@ async function autoRoutesIfNeeded(epoch){
       cardKeys='';paintCards(true);void enrichAirports();
     }
   }catch{autoNextAttempt=Date.now()+5*60_000;}
-  finally{autoPending=false;renderSourceMode();}
+  finally{
+    autoPending=false;
+    renderSourceMode();
+    // Po deferred lub po pierwszej partii 3 lotów ponów automatycznie.
+    // Nie wymuszamy ponownego pobrania pozycji ADS-B.
+    if(epoch===requestEpoch)scheduleAutoRoutes(epoch);
+  }
 }
 async function pollPositions() {
   clearTimeout(timer);
@@ -1413,12 +1543,14 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
     if(!positionInFlight) schedule(currentInterval);
     return;
   }
+  clearAutoRouteTimer();
   requestEpoch++;
   cardKeys = '';
   current = [];
   positionsReceivedMs = 0;
   meta.clear();
   routeState.clear();
+  photoDirectAttempts.clear();
   lastDetailAttempt = 0;
   if (positionInFlight) restartAfterFlight=true;
   if (positionAbort) positionAbort.abort();
@@ -1477,6 +1609,7 @@ el('refresh').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearTimeout(timer);
+    clearAutoRouteTimer();
     if (positionAbort) positionAbort.abort();
     if (detailAbort) detailAbort.abort();
     } else {
