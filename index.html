@@ -1160,12 +1160,16 @@ async function directPhoto(plane){
 async function browserPhotoFallback(epoch){
   if(photoDirectBusy||!canPoll()||epoch!==requestEpoch||Date.now()<photoDirectBlockedUntil)return;
   const now=Date.now();
-  const candidates=current.filter(f=>{
+  const photoKey=f=>{
     const hex=String(f.hex||'').replace(/^~/,'').toUpperCase();
-    const m=meta.get(k(f))||{};
-    return /^[A-F0-9]{6}$/.test(hex) && !m.photo
-      && (m.photo_status==='temporary_error'||!m.photo_status)
-      && now>(photoDirectAttempts.get(hex)||0);
+    const reg=String(f.registration||'').trim().toUpperCase();
+    return /^[A-F0-9]{6}$/.test(hex)?hex:/^[A-Z0-9-]{3,15}$/.test(reg)?'reg:'+reg:'';
+  };
+  const candidates=current.filter(f=>{
+    const key=photoKey(f),m=meta.get(k(f))||{};
+    // Jedna zapasowa próba również przy „brak zdjęcia”: pozwala wychwycić
+    // błędny pusty wynik cache z Cloudflare, bez nieustannego odpytywania.
+    return Boolean(key)&&!m.photo&&now>(photoDirectAttempts.get(key)||0);
   }).slice(0,4); // maksymalnie 4 maszyny, 2 równoległe próby
   if(!candidates.length)return;
   photoDirectBusy=true;
@@ -1173,8 +1177,9 @@ async function browserPhotoFallback(epoch){
   await Promise.all(Array.from({length:Math.min(2,candidates.length)},async()=>{
     while(index<candidates.length){
       const plane=candidates[index++];
-      const hex=String(plane.hex).replace(/^~/,'').toUpperCase();
-      photoDirectAttempts.set(hex,Date.now()+10*60_000);
+      const key=photoKey(plane);
+      const noPhoto=meta.get(k(plane))?.photo_status==='not_found';
+      photoDirectAttempts.set(key,Date.now()+(noPhoto?60:10)*60_000);
       const result=await directPhoto(plane);
       if(result?.blocked){
         photoDirectBlockedUntil=Date.now()+10*60_000;
