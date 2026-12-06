@@ -1,4 +1,4 @@
-// Radar Zaborów 21.6: pozycje tylko ADSB.lol (bez OpenSky); FR24 wyłącznie do tras.
+// Radar Zaborów 21.8: pozycje ADSB.lol, ostrożna obsługa limitów i danych archiwalnych; FR24 tylko do tras.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
@@ -34,7 +34,7 @@ function normalizeAdsb(row){
   return {...flightBase(row),lat:num(row.lat),lon:num(row.lon),altitude_m:alt===null?null:Math.round(alt*.3048),speed_kmh:speed===null?null:Math.round(speed*1.852),track:heading,kind:classify(row.t,row.category),km:0};
 }
 // Token OAuth przechowywany wyłącznie w pamięci izolatu, bez wycieku do frontendu/cache.
-let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0,openSkyLastError='';
+let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0,openSkyLastError='',adsbLastError='';
 function openSkyNetworkError(error,stage,timeoutMs){
   const message=String(error?.message||error||'nieznany błąd');
   const timedOut=error?.name==='TimeoutError'||/timeout|timed out/i.test(message);
@@ -70,19 +70,56 @@ async function getOpenSky(env,a){
     return {source:'OpenSky',flights:rows,ttl:25,next_poll_seconds:30,source_credits_remaining:num(r.headers.get('x-rate-limit-remaining'))};
   }catch(e){openSkyLastError=String(e?.message||e);if(!openSkyBlockedUntil||Date.now()>openSkyBlockedUntil)openSkyBlockedUntil=Date.now()+180000;throw e;}
 }
+// Header Retry-After bywa liczbą sekund albo datą HTTP.
+function retryAfterSeconds(h, fallback){
+  const value=h?.get?.('retry-after');
+  const seconds=Number(value);
+  if(value!=null && value!=='' && Number.isFinite(seconds))return Math.max(0,Math.ceil(seconds));
+  const until=Date.parse(value||'');
+  return Number.isFinite(until)?Math.max(0,Math.ceil((until-Date.now())/1000)):fallback;
+}
+function adsbFailure(message,retrySeconds,httpStatus=null){
+  const seconds=Math.min(86400,Math.max(60,Math.ceil(Number(retrySeconds)||180)));
+  adsbBlockedUntil=Date.now()+seconds*1000;
+  adsbLastError=message;
+  const error=new Error(message);
+  error.retrySeconds=seconds;
+  error.providerStatus=httpStatus;
+  return error;
+}
 async function getAdsb(env,a){
-  if(Date.now()<adsbBlockedUntil)throw Error('ADSB.lol: przerwa po limicie');
+  if(Date.now()<adsbBlockedUntil){
+    const seconds=Math.max(1,Math.ceil((adsbBlockedUntil-Date.now())/1000));
+    const error=new Error(adsbLastError||'ADSB.lol: chwilowa przerwa w dostępie');
+    error.retrySeconds=seconds;
+    throw error;
+  }
   const radiusNm=Math.max(1,Math.min(250,Math.ceil(a.radius/1.852)+1));
-  const url=`https://api.adsb.lol/v2/lat/${a.lat.toFixed(5)}/lon/${a.lon.toFixed(5)}/dist/${radiusNm}`;
-  const headers={Accept:'application/json'};if(env.ADSBLOL_API_KEY)headers['x-api-key']=env.ADSBLOL_API_KEY;
+  const url='https://api.adsb.lol/v2/lat/'+a.lat.toFixed(5)+'/lon/'+a.lon.toFixed(5)+'/dist/'+radiusNm;
+  const headers={Accept:'application/json'};
+  if(env.ADSBLOL_API_KEY)headers['x-api-key']=env.ADSBLOL_API_KEY;
+  let r;
   try{
-    const r=await fetch(url,{headers,signal:AbortSignal.timeout(9000)});
-    if(!r.ok){if(r.status===429||r.status===403){const retry=num(r.headers.get('retry-after'))||3600;adsbBlockedUntil=Date.now()+Math.min(86400,Math.max(300,retry))*1000;}throw Error('ADSB.lol HTTP '+r.status);}
-    const data=await r.json();if(!Array.isArray(data?.ac))throw Error('ADSB.lol: błędna odpowiedź');
-    const rows=data.ac.map(normalizeAdsb).filter(f=>inside(f,a)).sort((x,y)=>x.km-y.km);
-    // Oszczędzanie limitu 500/dzień bez klucza: fallback maksymalnie co ~3 min na region Cloudflare.
-    return {source:'ADSB.lol',flights:rows,ttl:175,next_poll_seconds:180,source_credits_remaining:null};
-  }catch(e){if(Date.now()>=adsbBlockedUntil)adsbBlockedUntil=Date.now()+180000;throw e;}
+    r=await fetch(url,{headers,signal:AbortSignal.timeout(9000)});
+  }catch(e){
+    const timeout=e?.name==='TimeoutError'||/timeout|timed out/i.test(String(e?.message||''));
+    throw adsbFailure(timeout?'ADSB.lol: przekroczono czas odpowiedzi (9 s)':
+      'ADSB.lol: błąd połączenia z API',timeout?120:180);
+  }
+  if(!r.ok){
+    if(r.status===429)throw adsbFailure('ADSB.lol: limit zapytań HTTP 429',
+      retryAfterSeconds(r.headers,3600),429);
+    if(r.status===403)throw adsbFailure('ADSB.lol: odmowa dostępu HTTP 403 (możliwa blokada IP Cloudflare lub brak klucza)',
+      retryAfterSeconds(r.headers,1800),403);
+    throw adsbFailure('ADSB.lol: błąd HTTP '+r.status,r.status>=500?180:300,r.status);
+  }
+  let data;
+  try{data=await r.json();}catch{throw adsbFailure('ADSB.lol: niepoprawna odpowiedź JSON',180);}
+  if(!Array.isArray(data?.ac))throw adsbFailure('ADSB.lol: błędny format odpowiedzi',180);
+  const rows=data.ac.map(normalizeAdsb).filter(f=>inside(f,a)).sort((x,y)=>x.km-y.km);
+  adsbLastError='';
+  // Limit darmowego źródła: bez nowych pozycyjnych zapytań przez ~180 s.
+  return {source:'ADSB.lol',flights:rows,ttl:175,next_poll_seconds:180,source_credits_remaining:null};
 }
 function cacheRequest(ctx,source,a){return new Request(new URL(`/__radar_v21/${source}/${a.lat.toFixed(4)}_${a.lon.toFixed(4)}_${a.radius.toFixed(1)}`,ctx.request.url));}
 async function getCache(ctx,source,a){try{const hit=await caches.default.match(cacheRequest(ctx,source,a));return hit?await hit.json():null;}catch{return null;}}
@@ -90,14 +127,27 @@ async function putCache(ctx,source,a,snapshot,seconds){try{ctx.waitUntil(caches.
 async function freePositions(ctx,a){
   const cached=await getCache(ctx,'free',a);
   if(cached)return {...cached,cache_hit:true};
-  // OpenSky jest wyłączone: pozycje wyłącznie ADSB.lol. Brak 15-sekundowego timeoutu OAuth.
-  const result=await getAdsb(ctx.env||{},a);
-  const snapshot={source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
-    flights:result.flights,count:result.flights.length,inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
-    next_poll_seconds:result.next_poll_seconds,source_credits_remaining:result.source_credits_remaining,
-    warning:null,credits_estimate:0,cache_hit:false};
-  await putCache(ctx,'free',a,snapshot,result.ttl);
-  return snapshot;
+  try{
+    const result=await getAdsb(ctx.env||{},a);
+    const snapshot={source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
+      flights:result.flights,count:result.flights.length,inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
+      next_poll_seconds:result.next_poll_seconds,source_credits_remaining:result.source_credits_remaining,
+      warning:null,credits_estimate:0,cache_hit:false,stale:false};
+    await putCache(ctx,'free',a,snapshot,result.ttl);
+    // Oddzielny, maks. 10-minutowy zapis ostatniego poprawnego odczytu.
+    // Nie udajemy, że stare dane są bieżące: frontend je oznacza i nie animuje.
+    await putCache(ctx,'last_good',a,snapshot,600);
+    return snapshot;
+  }catch(error){
+    const last=await getCache(ctx,'last_good',a);
+    const age=Date.now()-Date.parse(last?.updated||'');
+    if(last && Number.isFinite(age) && age>=0 && age<=10*60_000){
+      return {...last,cache_hit:true,stale:true,warning:String(error?.message||error),
+        retry_seconds:Math.max(60,Number(error?.retrySeconds)||180),
+        next_poll_seconds:Math.max(180,Number(error?.retrySeconds)||180)};
+    }
+    throw error;
+  }
 }
 export async function onRequestGet(ctx){
   if(night())return json({paused:true,reason:'Przerwa nocna 00:00–06:00, Europe/Warsaw',flights:[],count:0,updated:now()});
@@ -108,5 +158,5 @@ export async function onRequestGet(ctx){
     const result=await freePositions(ctx,area);
     if(result.denied)return json({error:result.denied},result.status);
     return json(result);
-  }catch(e){return json({error:`Nie udało się pobrać pozycji (${source})`,detail:String(e.message||e)},502);}
+  }catch(e){return json({error:`Nie udało się pobrać pozycji (${source})`,detail:String(e.message||e),retry_seconds:Math.max(60,Number(e.retrySeconds)||180),provider_status:e.providerStatus||null},503);}
 }
