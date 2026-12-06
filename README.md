@@ -1,8 +1,14 @@
-# Radar Zaborów 21.4 — radar hybrydowy ADS-B / FR24
+# Radar Zaborów 21.5 — radar hybrydowy ADS-B / FR24
+
+## Zmiany 21.5
+
+- Zwiększono limit oczekiwania na pobranie tokenu OAuth2 OpenSky z 8 do 15 sekund, jak w oficjalnym kliencie OpenSky.
+- Nadal nie ponawiamy natychmiast nieudanych żądań. Przy timeout OpenSky zachowujemy źródło zapasowe ADSB.lol i informację o przyczynie błędu.
+- Nie zmieniono FR24, jego limitów ani mechanizmu pobierania pozycji OpenSky po uzyskaniu tokenu.
 
 ## Zmiany 21.4
 
-- Dodano dokładną diagnostykę czasu oczekiwania na OpenSky: osobno `OAuth token` (8 s) i `states/all` (10 s). Bez ujawniania sekretów.
+- Dodano dokładną diagnostykę czasu oczekiwania na OpenSky: osobno `OAuth token` (15 s) i `states/all` (10 s). Bez ujawniania sekretów.
 - Podczas trzyminutowej przerwy po błędzie OpenSky zachowuje ostatni komunikat diagnostyczny w izolacie; ADSB.lol pozostaje rezerwowym źródłem.
 - Nie zwiększono liczby zapytań do OpenSky ani FR24; dla OpenSky obowiązują te same limity czasu i mechanizm zapasowy.
 
