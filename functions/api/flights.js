@@ -1,4 +1,4 @@
-// Radar Zaborów 21.3: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
+// Radar Zaborów 21.4: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
@@ -34,11 +34,22 @@ function normalizeAdsb(row){
   return {...flightBase(row),lat:num(row.lat),lon:num(row.lon),altitude_m:alt===null?null:Math.round(alt*.3048),speed_kmh:speed===null?null:Math.round(speed*1.852),track:heading,kind:classify(row.t,row.category),km:0};
 }
 // Token OAuth przechowywany wyłącznie w pamięci izolatu, bez wycieku do frontendu/cache.
-let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0;
+let tokenValue='',tokenExpires=0,openSkyBlockedUntil=0,adsbBlockedUntil=0,openSkyLastError='';
+function openSkyNetworkError(error,stage,timeoutMs){
+  const message=String(error?.message||error||'nieznany błąd');
+  const timedOut=error?.name==='TimeoutError'||/timeout|timed out/i.test(message);
+  return Error(timedOut?`OpenSky ${stage}: przekroczono czas ${timeoutMs/1000} s`:`OpenSky ${stage}: ${message}`);
+}
+async function openSkyStatesRequest(url,token){
+  try{return await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(10000)});}
+  catch(error){throw openSkyNetworkError(error,'states/all',10000);}
+}
 async function openSkyToken(env,force=false){
   if(!force&&tokenValue&&Date.now()<tokenExpires)return tokenValue;
   const body=new URLSearchParams({grant_type:'client_credentials',client_id:env.OPENSKY_CLIENT_ID,client_secret:env.OPENSKY_CLIENT_SECRET});
-  const resp=await fetch(OPENSKY_AUTH,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(8000)});
+  let resp;
+  try{resp=await fetch(OPENSKY_AUTH,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(8000)});}
+  catch(error){throw openSkyNetworkError(error,'OAuth token',8000);}
   if(!resp.ok)throw Error('OpenSky OAuth HTTP '+resp.status);
   const data=await resp.json();if(!data.access_token)throw Error('OpenSky nie zwrócił tokenu');
   tokenValue=data.access_token;tokenExpires=Date.now()+Math.max(30,(Number(data.expires_in)||1800)-60)*1000;
@@ -46,17 +57,18 @@ async function openSkyToken(env,force=false){
 }
 async function getOpenSky(env,a){
   if(!env.OPENSKY_CLIENT_ID||!env.OPENSKY_CLIENT_SECRET)throw Error('OpenSky: nie skonfigurowano OAuth2');
-  if(Date.now()<openSkyBlockedUntil)throw Error('OpenSky: przerwa po błędzie API');
+  if(Date.now()<openSkyBlockedUntil)throw Error('OpenSky: przerwa po błędzie API'+(openSkyLastError?' ('+openSkyLastError+')':''));
   const url=new URL(OPENSKY_STATES);for(const [k,v] of Object.entries(bbox(a)))url.searchParams.set(k,v.toFixed(5));url.searchParams.set('extended','1');
   try{
     let token=await openSkyToken(env);
-    let r=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(10000)});
-    if(r.status===401){token=await openSkyToken(env,true);r=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(10000)});}
+    let r=await openSkyStatesRequest(url,token);
+    if(r.status===401){token=await openSkyToken(env,true);r=await openSkyStatesRequest(url,token);}
     if(!r.ok){const wait=num(r.headers.get('x-rate-limit-retry-after-seconds'))||180;openSkyBlockedUntil=Date.now()+Math.min(86400,Math.max(180,wait))*1000;throw Error('OpenSky HTTP '+r.status);}
     const data=await r.json();if(!data || (data.states!==null && !Array.isArray(data.states)))throw Error('OpenSky: błędna odpowiedź');
     const stamp=num(data.time)||Math.floor(Date.now()/1000),rows=(data.states||[]).map(x=>normalizeOpenSky(x,a,stamp)).filter(f=>inside(f,a)).sort((x,y)=>x.km-y.km);
+    openSkyLastError='';
     return {source:'OpenSky',flights:rows,ttl:25,next_poll_seconds:30,source_credits_remaining:num(r.headers.get('x-rate-limit-remaining'))};
-  }catch(e){if(!openSkyBlockedUntil||Date.now()>openSkyBlockedUntil)openSkyBlockedUntil=Date.now()+180000;throw e;}
+  }catch(e){openSkyLastError=String(e?.message||e);if(!openSkyBlockedUntil||Date.now()>openSkyBlockedUntil)openSkyBlockedUntil=Date.now()+180000;throw e;}
 }
 async function getAdsb(env,a){
   if(Date.now()<adsbBlockedUntil)throw Error('ADSB.lol: przerwa po limicie');
