@@ -1489,27 +1489,47 @@ async function pollPositions() {
         el('status').className='pill bad';
         return;
       }
-      throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+      const failure=new Error(data.detail || data.error || `HTTP ${res.status}`);
+      failure.retrySeconds=Math.min(86400,Math.max(0,Number(data.retry_seconds)||0));
+      throw failure;
     }
     if (epoch !== requestEpoch || serial !== pollSerial || !canPoll()) return;
     if(data.paused){stopFetching();return;}
     updateVisuals(data);
-    next = pollingInterval();
-    el('status').textContent = `● Radar działa · ${data.source || 'ADS-B'}`;
-    el('status').className = 'pill';
-    void enrichIfNeeded(epoch);
-    void enrichAgeIfNeeded(epoch);
-    void autoRoutesIfNeeded(epoch);
-    void enrichAirports();
+    next=Math.max(pollingInterval(),lastDataStale?Math.min(86400,Number(data.retry_seconds)||180)*1000:0);
+    if(lastDataStale){
+      el('status').textContent='⚠ ADSB.lol chwilowo niedostępne · ostatnie dane';
+      el('status').className='pill bad';
+      clearAutoRouteTimer(); // brak płatnego FR24 dla nieaktualnych pozycji
+    }else{
+      el('status').textContent='● Radar działa · '+(data.source||'ADS-B');
+      el('status').className='pill';
+      void enrichIfNeeded(epoch);
+      void enrichAgeIfNeeded(epoch);
+      void autoRoutesIfNeeded(epoch);
+      void enrichAirports();
+    }
   } catch (error) {
     if (epoch !== requestEpoch || serial !== pollSerial || error.name === 'AbortError') return;
-    el('status').textContent = '⚠ Brak połączenia';
-    el('status').className = 'pill bad';
-    el('refreshInfo').textContent = `${sourceMode==='fr24'?'FR24':'ADS-B'}: ponowna próba za ${Math.max(60,providerMinimumMs/1000)} s`;
-    el('refreshInfo').className = 'speed';
-    // Spowolnij próby po błędach lub limitach API.
-    next = Math.max(idleMs,providerMinimumMs,60000);
-    if (!current.length) el('flights').innerHTML = `<div class="empty">Błąd pobierania danych: ${escapeHtml(error.message)}</div>`;
+    // Nie usuwaj działającej listy po jednorazowym błędzie ADSB.lol.
+    // Wszystkie zachowane pozycje są wyraźnie oznaczone jako archiwalne.
+    lastDataStale=true;
+    clearAutoRouteTimer();
+    next=Math.max(idleMs,providerMinimumMs,60000,Math.min(86400,Number(error.retrySeconds)||0)*1000);
+    el('status').textContent='⚠ ADSB.lol: '+String(error.message||'brak połączenia');
+    el('status').className='pill bad';
+    el('refreshInfo').textContent='Ponowna próba za '+Math.ceil(next/60000)+' min · pozycje nieaktualne';
+    el('refreshInfo').className='speed';
+    if(current.length){
+      const visible=visiblePredictions();
+      updateVisibleCounts(visible);
+      radarPoints(visible);
+      paintCards(true,visible);
+      if(!el('time').textContent.includes('NIEAKTUALNE'))el('time').textContent+=' · NIEAKTUALNE';
+    }else{
+      el('flights').innerHTML='<div class="empty">Błąd pobierania danych: '+escapeHtml(error.message)
+        +'. Ponowna próba za '+Math.ceil(next/60000)+' min.</div>';
+    }
   } finally {
     positionInFlight = false;
     if(positionAbort === controller) positionAbort = null;
