@@ -1039,10 +1039,19 @@ function updateVisuals(data) {
   // Każda odpowiedź wybranego źródła zastępuje poprzednią listę.
   current = Array.isArray(data.flights) ? data.flights : [];
   el('radiusInfo').textContent = `Promień: ${radius.toLocaleString('pl-PL')} km (poziomo)`;
-  const dt = new Date(data.updated);
-  el('time').textContent = 'Stan: ' + (Number.isFinite(dt.getTime()) ? dt.toLocaleTimeString('pl-PL') : '—');
-  const received = Date.parse(data.updated || '');
-  positionsReceivedMs = Number.isFinite(received) ? received : Date.now();
+  const checkedAt=Date.now();
+  const updatedAt=Date.parse(data.updated||'');
+  const snapshotAt=Number.isFinite(updatedAt)?updatedAt:checkedAt;
+  // Czas widoczny zawsze w Polsce, niezależnie od ustawień tabletu.
+  // Czas danych (Cloudflare / ADSB.lol) i ostatnie sprawdzenie to dwie różne rzeczy.
+  const snapshotTime=clockTimeFormat.format(new Date(snapshotAt));
+  const checkedTime=clockTimeFormat.format(new Date(checkedAt));
+  const ageSeconds=Math.max(0,Math.round((checkedAt-snapshotAt)/1000));
+  el('time').textContent='Dane: '+snapshotTime+' · sprawdzono: '+checkedTime+' (PL)'
+    +(data.cache_hit?' · pamięć':'');
+  el('time').title='Dane ADS-B z '+snapshotTime+' (czas polski, '+ageSeconds
+    +' s temu). Sprawdzono o '+checkedTime+'. '+(data.cache_hit?'Wynik z pamięci podręcznej.':'Nowa odpowiedź API.');
+  positionsReceivedMs=snapshotAt;
   providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
   const visible = visiblePredictions();
   el('refreshInfo').textContent = `${data.source||'ADS-B'} · odczyt co ${pollingInterval()/1000} s · prognoza ruchu co 1 s, maks. 175 s`;
