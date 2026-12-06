@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 21.5 · radar hybrydowy ADS-B / FR24</title>
+  <title>Radar Zaborów 21.6 · radar hybrydowy ADS-B / FR24</title>
   <style>
     :root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
     *{box-sizing:border-box}
@@ -340,7 +340,7 @@
       margin-bottom:4px;line-height:1.3}
     .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
 
-    /* Radar 21.5: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    /* Radar 21.6: mały przełącznik pracy, adaptacyjny interwał i licznik. */
     .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
     .powerButton.off{background:#69402e;border-color:#af795a}
     .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
@@ -368,7 +368,7 @@
 <body>
   <header class="header">
     <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.5">21.5</span></h1>
+      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 21.6">21.6</span></h1>
       <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
     </div>
     <div class="pill" id="status" role="status">Łączenie z radarem…</div>
@@ -472,11 +472,11 @@
   </div>
 
   <footer class="foot">
-    Pozycje: OpenSky Network (darmowe), awaryjnie ADSB.lol (ODbL 1.0); ręcznie Flightradar24 API w odrębnym trybie.
-    Trasy w darmowym trybie mogą być nieznane. Ruch ikon między odczytami jest szacowany.
-    Zdjęcia: Planespotters.net i inne niezależne źródła. Podkład © OpenStreetMap contributors.
-    Kredyty FR24: raport z ostatnich 30 dni, nie saldo okresu rozliczeniowego. Przerwa nocna 00:00–06:00 (czas Polski).
-    Radar wyłączony na tablecie nie pobiera danych. W celu ochrony płatnego API stosuj prywatny PIN oraz Cloudflare Access.
+    Pozycje: ADSB.lol (ODbL 1.0), odczyt około co 180 s. Ruch ikon co 1 s to prognoza do 175 s, a nie rzeczywisty pomiar.
+    Trasy: automatyczne uzupełnianie przez FR24, gdy dane są dostępne. FR24 nie służy do pobierania pozycji.
+    Zdjęcia konkretnych samolotów: Planespotters.net (z podpisem fotografa), jeśli fotografia jest dostępna. Podkład © OpenStreetMap contributors.
+    Kredyty FR24: dzienny szacunek modułu (D1), nie saldo konta. Przerwa nocna 00:00–06:00 (czas Polski).
+    Radar wyłączony na tablecie nie pobiera danych. Chroń płatne API przez Cloudflare Access.
   </footer>
 
 <script>
@@ -496,7 +496,7 @@ function centerLabel(c) {
 const DEG = Math.PI / 180;
 const IDLE_MS = 300000;
 const ANIMATION_MS = 1000;
-const MAX_PREDICTION_MS = 90000; // po 90 s przestajemy ekstrapolować na ślepo
+const MAX_PREDICTION_MS = 175000; // ADSB.lol odświeża co ~180 s; przez 175 s pokazujemy szacowany ruch, nie pomiar
 const METADATA_MS = 90000;      // zdjęcia i trasy najwyżej raz na 90 s
 const NEW_PLANE_METADATA_MS = 15000;
 const el = id => document.getElementById(id);
@@ -596,7 +596,10 @@ function logoHTML(f) {
 function photoHTML(f) {
   const manual = USER_PHOTOS[String(f.registration || '').toUpperCase()];
   const photo = manual || f.photo;
-  if (!photo?.thumbnail) return '<div class="photoPlaceholder" aria-label="Zdjęcie niedostępne"><span>✈</span>Brak zdjęcia</div>';
+  if (!photo?.thumbnail) {
+    const message=f.photo_status==='not_found'?'Nie znaleziono zdjęcia tego samolotu':f.photo_status==='temporary_error'?'Źródło zdjęć chwilowo niedostępne':'Sprawdzam zdjęcie…';
+    return `<div class="photoPlaceholder" aria-label="${escapeHtml(message)}"><span>✈</span>${escapeHtml(message)}</div>`;
+  }
   const fallback = manual ? f.photo : f.photo_fallback;
   // Link jest wyłącznie na miniaturze (atrybucja licencyjna), bez przycisków w karcie.
   const href = photo.link && /^https:\/\//.test(photo.link) ? photo.link : '';
@@ -871,6 +874,9 @@ function drawMapTiles() {
   layer.dataset.key = g.key;
 }
 function radarAirports() {
+  const layer=el('airports');
+  const geometryKey=radarMapGeometry().key;
+  if(layer.dataset.key===geometryKey)return; // lotniska są nieruchome, nie odtwarzaj ich SVG co sekundę
   const airportSvg = LOCAL_AIRPORTS.map(a => {
     const {x, y} = projectOnRadar(a.lat, a.lon);
     if (Math.hypot(x - 200, y - 200) > 178) return '';
@@ -889,7 +895,8 @@ function radarAirports() {
       <text class="airportCode" text-anchor="${anchor}" x="${labelX}" y="${codeY}">${a.iata} / ${a.icao}</text>
     </g>`;
   }).join('');
-  el('airports').innerHTML = airportSvg;
+  layer.innerHTML = airportSvg;
+  layer.dataset.key=geometryKey;
 }
 // Wizualizacja nie tworzy nowych pomiarów. Przesuwamy wyłącznie znane
 // samoloty z ostatniej odpowiedzi i zatrzymujemy przewidywanie po 40 s.
@@ -960,6 +967,8 @@ function radarPoints(visible = visiblePredictions()) {
   el('rangeLabel').textContent = radius.toLocaleString('pl-PL') + ' km';
   radarAirports();
   let svg = '';
+  const estimateAge=positionsReceivedMs?Math.max(0,(Date.now()-positionsReceivedMs)/1000):0;
+  const opacity=estimateAge>90?'0.64':estimateAge>45?'0.85':'1';
   for (const f of visible) {
     if (!Number.isFinite(f.lat) || !Number.isFinite(f.lon)) continue;
     const {x, y} = projectOnRadar(f.lat, f.lon);
@@ -972,7 +981,7 @@ function radarPoints(visible = visiblePredictions()) {
        <circle class="headingUnknown ${near?'near':''}" r="9"/><text class="unknownMark" y="3.5">?</text></g>`
       : aircraftMarker(x,y,heading,near,kind);
     const identity = f.flight || f.registration || f.hex || 'Statek powietrzny';
-    svg += `<g><title>${escapeHtml(identity)} · ${f.km} km · ${heading === null ? 'kurs nieznany' : `kurs ${Math.round(heading)}°`} · pozycja szacowana</title>
+    svg += `<g opacity="${opacity}"><title>${escapeHtml(identity)} · ${f.km} km · ${heading === null ? 'kurs nieznany' : `kurs ${Math.round(heading)}°`} · prognoza pozycji (dane sprzed ${Math.floor(estimateAge)} s)</title>
       ${marker}<text class="planeLabel" x="${(x+14).toFixed(1)}" y="${(y-10).toFixed(1)}">${escapeHtml(f.flight || f.registration || '')}</text></g>`;
   }
   el('dots').innerHTML = svg;
@@ -1036,7 +1045,7 @@ function updateVisuals(data) {
   positionsReceivedMs = Number.isFinite(received) ? received : Date.now();
   providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
   const visible = visiblePredictions();
-  el('refreshInfo').textContent = `${data.source||'ADS-B'} · aktualizacja co ${pollingInterval()/1000} s · animacja 1 s (szacowana)`;
+  el('refreshInfo').textContent = `${data.source||'ADS-B'} · odczyt co ${pollingInterval()/1000} s · prognoza ruchu co 1 s, maks. 175 s`;
   el('refreshInfo').className = visible.length ? 'speed fast' : 'speed';
   updateVisibleCounts(visible);
   radarPoints(visible);
@@ -1086,6 +1095,7 @@ async function enrichIfNeeded(epoch) {
         route_source:f.route_source||previous.route_source,
         route_plausible:f.route_plausible??previous.route_plausible,
         photo:f.photo||previous.photo, photo_fallback:f.photo_fallback||previous.photo_fallback,
+        photo_status:f.photo_status||previous.photo_status,
       });
     }
     // Ograniczamy pamięć tabletu po wielu godzinach pracy.

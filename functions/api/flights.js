@@ -1,4 +1,4 @@
-// Radar Zaborów 21.5: pozycje WYŁĄCZNIE OpenSky / ADSB.lol; zero płatnych zapytań FR24.
+// Radar Zaborów 21.6: pozycje tylko ADSB.lol (bez OpenSky); FR24 wyłącznie do tras.
 const OPENSKY_AUTH = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 const OPENSKY_STATES = 'https://opensky-network.org/api/states/all';
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
@@ -19,7 +19,7 @@ function airport(i,o){const code=upper(i),icao=upper(o),key=/^[A-Z]{3}$/.test(co
 function airline(f){return AIRLINES[(f||'').slice(0,3)];}
 function classify(t,category){const ty=upper(t),c=upper(category);if(typeof category==='number')return ({2:'small',3:'small',8:'helicopter',9:'glider',10:'balloon',12:'glider',14:'uav'})[category]||'airliner';if(c==='B2'||/^(R22|R44|R66|EC[123]|AS35|H12[56]|H14[56]|S76|UH|MI8|HELI|B06)/.test(ty))return 'helicopter';if(c==='B1'||/^(GLID|SZD|ASK|ASW|DG[0-9])/.test(ty))return 'glider';if(c==='A1'||/^(C1[5-9]|C2[012]|C3[0-9]|PA[1-4]|DA[24]|P28|SR2|PC12|DR40|BE[0-9])/.test(ty))return 'small';if(c==='B4')return 'uav';if(c==='B3')return 'balloon';return 'airliner';}
 function inside(f,a){return f&&Number.isFinite(f.lat)&&Number.isFinite(f.lon)&&(f.km=+distance(a.lat,a.lon,f.lat,f.lon).toFixed(1))<=a.radius;}
-function flightBase(row){const f=upper(row.flight||row.callsign||'');const a=airline(f);return {hex:upper(row.hex||row.icao24||'').replace(/^~/,''),flight:f||null,registration:upper(row.registration||row.reg||row.r)||null,model:upper(row.model||row.type||row.t)||null,operator:a?.[0]||null,airline_iata:a?.[1]||null,flight_number:null,from:null,to:null,route_source:null,year_built:null};}
+function flightBase(row){const f=upper(row.flight||row.callsign||'');const a=airline(f);return {hex:upper(row.hex||row.icao24||'').replace(/^~/,''),flight:f||null,registration:upper(row.registration||row.reg||row.r)||null,model:upper(row.model||row.t||(upper(row.type).startsWith('ADSB_')?'':row.type))||null,operator:a?.[0]||null,airline_iata:a?.[1]||null,flight_number:null,from:null,to:null,route_source:null,year_built:null};}
 function normalizeOpenSky(row,a,stamp){
   if(!Array.isArray(row)||row[8]===true||[16,17,18,19,20].includes(row[17]))return null;
   const lat=num(row[6]),lon=num(row[5]),last=num(row[3]);if(lat===null||lon===null||last===null||stamp-last>65)return null;
@@ -81,23 +81,21 @@ async function getAdsb(env,a){
     const data=await r.json();if(!Array.isArray(data?.ac))throw Error('ADSB.lol: błędna odpowiedź');
     const rows=data.ac.map(normalizeAdsb).filter(f=>inside(f,a)).sort((x,y)=>x.km-y.km);
     // Oszczędzanie limitu 500/dzień bez klucza: fallback maksymalnie co ~3 min na region Cloudflare.
-    return {source:'ADSB.lol (zapasowe)',flights:rows,ttl:175,next_poll_seconds:180,source_credits_remaining:null};
+    return {source:'ADSB.lol',flights:rows,ttl:175,next_poll_seconds:180,source_credits_remaining:null};
   }catch(e){if(Date.now()>=adsbBlockedUntil)adsbBlockedUntil=Date.now()+180000;throw e;}
 }
 function cacheRequest(ctx,source,a){return new Request(new URL(`/__radar_v21/${source}/${a.lat.toFixed(4)}_${a.lon.toFixed(4)}_${a.radius.toFixed(1)}`,ctx.request.url));}
 async function getCache(ctx,source,a){try{const hit=await caches.default.match(cacheRequest(ctx,source,a));return hit?await hit.json():null;}catch{return null;}}
 async function putCache(ctx,source,a,snapshot,seconds){try{ctx.waitUntil(caches.default.put(cacheRequest(ctx,source,a),new Response(JSON.stringify(snapshot),{headers:{'content-type':'application/json','cache-control':`public, max-age=${seconds}`}})).catch(()=>{}));}catch{}}
 async function freePositions(ctx,a){
-  const cached=await getCache(ctx,'free',a);if(cached)return {...cached,cache_hit:true};
-  let result,warning=null;
-  try{result=await getOpenSky(ctx.env||{},a);}catch(e){warning=String(e.message||e);}
-  if(!result){
-    try{result=await getAdsb(ctx.env||{},a);}catch(e){throw Error(`Źródła darmowe niedostępne: ${warning||'OpenSky nie działa'}; ${String(e.message||e)}`);}
-  }
+  const cached=await getCache(ctx,'free',a);
+  if(cached)return {...cached,cache_hit:true};
+  // OpenSky jest wyłączone: pozycje wyłącznie ADSB.lol. Brak 15-sekundowego timeoutu OAuth.
+  const result=await getAdsb(ctx.env||{},a);
   const snapshot={source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
     flights:result.flights,count:result.flights.length,inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
     next_poll_seconds:result.next_poll_seconds,source_credits_remaining:result.source_credits_remaining,
-    warning:warning||null,credits_estimate:0,cache_hit:false};
+    warning:null,credits_estimate:0,cache_hit:false};
   await putCache(ctx,'free',a,snapshot,result.ttl);
   return snapshot;
 }
