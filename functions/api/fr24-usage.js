@@ -1,8 +1,12 @@
-// Radar Zaborów 20.0: statystyki zużycia FR24 z ostatnich 30 dni (NIE stan okresu rozliczeniowego).
+// Radar Zaborów 21.0: raport FR24 tylko z prywatnym PIN; statystyki zużycia FR24 z ostatnich 30 dni (NIE stan okresu rozliczeniowego).
 const header={'content-type':'application/json; charset=utf-8','cache-control':'no-store'};
 const output=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:header});
 function night(){const h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Warsaw',hour:'2-digit',hourCycle:'h23'}).format(new Date()));return h<6;}
 export async function onRequestGet(ctx){
+  const pin=ctx.env?.FR24_ROUTE_PIN;
+  const supplied=ctx.request.headers.get('X-Radar-Pin')||'';
+  if(!pin)return output({error:'Skonfiguruj FR24_ROUTE_PIN'},503);
+  if(supplied.length!==pin.length || supplied!==pin)return output({error:'Nieprawidłowy PIN FR24'},403);
   if(night())return output({paused:true,message:'Przerwa nocna. Bez zapytań FR24.'},200);
   const token=ctx.env?.FR24_API_TOKEN;
   if(!token)return output({error:'Brak FR24_API_TOKEN'},503);
