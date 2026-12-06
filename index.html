@@ -1103,7 +1103,83 @@ async function enrichIfNeeded(epoch) {
     paintCards(true);
     void enrichAirports();
   } catch { /* dane pozycyjne będą działać niezależnie od metadanych */ }
-  finally { detailInFlight = false; }
+  finally {
+    detailInFlight = false;
+    // Jeśli połączenia Cloudflare → Planespotters są blokowane, sprawdź
+    // bezpośrednio w przeglądarce tabletu. Nie dotyka to płatnego FR24.
+    void browserPhotoFallback(epoch);
+  }
+}
+// Awaryjny odczyt zdjęć w przeglądarce (CORS Planespotters.net).
+// Zdjęcia tylko po konkretnym hex/rejestracji, z zachowaniem atrybucji.
+const photoDirectAttempts = new Map();
+let photoDirectBusy = false;
+let photoDirectBlockedUntil = 0;
+function planespotterLink(value){
+  try{
+    const u=new URL(String(value||''));
+    return u.protocol==='https:'&&['planespotters.net','plnspttrs.net']
+      .some(d=>u.hostname===d||u.hostname.endsWith('.'+d))?u.href:null;
+  }catch{return null;}
+}
+async function directPhoto(plane){
+  const hex=String(plane.hex||'').trim().toUpperCase().replace(/^~/,'');
+  const reg=String(plane.registration||'').trim().toUpperCase();
+  const urls=[
+    /^[A-F0-9]{6}$/.test(hex)?'https://api.planespotters.net/pub/photos/hex/'+encodeURIComponent(hex):null,
+    /^[A-Z0-9-]{3,15}$/.test(reg)?'https://api.planespotters.net/pub/photos/reg/'+encodeURIComponent(reg):null
+  ].filter(Boolean);
+  for(const url of urls){
+    try{
+      const response=await fetch(url,{mode:'cors',signal:AbortSignal.timeout(7000)});
+      if(response.status===403||response.status===429)return {blocked:true};
+      if(!response.ok)continue;
+      const data=await response.json();
+      const p=data?.photos?.[0];
+      const thumbnail=planespotterLink(p?.thumbnail_large?.src||p?.thumbnail?.src);
+      const link=planespotterLink(p?.link);
+      if(thumbnail&&link){
+        const photographer=typeof p.photographer==='object'?p.photographer?.name:p.photographer;
+        const photo={thumbnail,link,source:'Planespotters.net',photographer:photographer||'Autor'};
+        const small=planespotterLink(p?.thumbnail?.src);
+        return {photo,photo_fallback:small&&small!==thumbnail?{...photo,thumbnail:small}:null};
+      }
+    }catch{ /* brak CORS lub chwilowy błąd; nie blokuj radaru */ }
+  }
+  return null;
+}
+async function browserPhotoFallback(epoch){
+  if(photoDirectBusy||!canPoll()||epoch!==requestEpoch||Date.now()<photoDirectBlockedUntil)return;
+  const now=Date.now();
+  const candidates=current.filter(f=>{
+    const hex=String(f.hex||'').replace(/^~/,'').toUpperCase();
+    const m=meta.get(k(f))||{};
+    return /^[A-F0-9]{6}$/.test(hex) && !m.photo
+      && (m.photo_status==='temporary_error'||!m.photo_status)
+      && now>(photoDirectAttempts.get(hex)||0);
+  }).slice(0,4); // maksymalnie 4 maszyny, 2 równoległe próby
+  if(!candidates.length)return;
+  photoDirectBusy=true;
+  let index=0,changed=false;
+  await Promise.all(Array.from({length:Math.min(2,candidates.length)},async()=>{
+    while(index<candidates.length){
+      const plane=candidates[index++];
+      const hex=String(plane.hex).replace(/^~/,'').toUpperCase();
+      photoDirectAttempts.set(hex,Date.now()+10*60_000);
+      const result=await directPhoto(plane);
+      if(result?.blocked){
+        photoDirectBlockedUntil=Date.now()+10*60_000;
+        break;
+      }
+      if(result?.photo && epoch===requestEpoch && current.some(f=>k(f)===k(plane))){
+        const previous=meta.get(k(plane))||{};
+        meta.set(k(plane),{...previous,...result,photo_status:'found'});
+        changed=true;
+      }
+    }
+  }));
+  photoDirectBusy=false;
+  if(changed&&epoch===requestEpoch&&canPoll())paintCards(true);
 }
 async function enrichAgeIfNeeded(epoch) {
   if (!canPoll() || ageBusy) return;
@@ -1450,6 +1526,7 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
   positionsReceivedMs = 0;
   meta.clear();
   routeState.clear();
+  photoDirectAttempts.clear();
   lastDetailAttempt = 0;
   if (positionInFlight) restartAfterFlight=true;
   if (positionAbort) positionAbort.abort();
