@@ -70,3 +70,33 @@ test('historical flight_ended string is not displayed as live, billed correctly'
   assert.equal(matchRoute(a,[hist]).lookup_status,'flight_ended');
   assert.equal(estimateCredits([hist,{flight_ended:'false'}]),3);
 });
+
+test('empty ADS-B snapshot replaces the initial waiting message', () => {
+  const js = source('assets/radar.js');
+  const start = js.indexOf('function paintCards(');
+  const end = js.indexOf('function updateVisuals(', start);
+  assert.ok(start >= 0 && end > start);
+  const code = js.slice(start, end);
+  const list = {
+    innerHTML: '<div class="empty">Oczekiwanie na dane ADS-B…</div>',
+    querySelector(selector) {
+      return selector === '[data-empty-state="no-flights"]' && this.innerHTML.includes('data-empty-state="no-flights"') ? {} : null;
+    },
+    querySelectorAll() { return []; }
+  };
+  const run = new Function('list', 'code',
+    `const el = () => list;
+     const k = x => x.hex;
+     let cardKeys = '';
+     const radius = 10;
+     const visiblePredictions = () => [];
+     const flightCard = () => '';
+     const merged = x => x;
+     const attachMediaErrors = () => {};
+     eval(code);
+     paintCards(false, []);
+     return list.innerHTML;`);
+  const result = run(list, code);
+  assert.match(result, /Brak samolotów w promieniu 10 km/);
+  assert.doesNotMatch(result, /Oczekiwanie na dane/);
+});

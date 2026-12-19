@@ -545,7 +545,13 @@ function attachMediaErrors() {
 }
 function paintCards(force = false, visible = visiblePredictions()) {
   const keys = visible.map(k).join('|');
-  if (!force && keys === cardKeys) {
+  const list = el('flights');
+  // Sama zgodność kluczy nie wystarcza: początkowa pusta lista ma klucz '',
+  // podobnie jak odpowiedź API zawierająca 0 samolotów. Sprawdź stan DOM.
+  const rendered = visible.length
+    ? list.querySelectorAll('[data-flight-key]').length === visible.length
+    : Boolean(list.querySelector('[data-empty-state="no-flights"]'));
+  if (!force && keys === cardKeys && rendered) {
     for (const article of el('flights').querySelectorAll('[data-flight-key]')) {
       const f = visible.find(p => k(p) === article.dataset.flightKey);
       if (!f) continue;
@@ -562,9 +568,9 @@ function paintCards(force = false, visible = visiblePredictions()) {
     return;
   }
   cardKeys = keys;
-  el('flights').innerHTML = visible.length
+  list.innerHTML = visible.length
     ? visible.map(p => flightCard(merged(p))).join('')
-    : `<div class="empty">Brak samolotów w promieniu ${radius.toLocaleString('pl-PL')} km.</div>`;
+    : `<div class="empty" data-empty-state="no-flights">Brak samolotów w promieniu ${radius.toLocaleString('pl-PL')} km.</div>`;
   attachMediaErrors();
 }
 function updateVisuals(data) {

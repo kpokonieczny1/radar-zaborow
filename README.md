@@ -1,4 +1,4 @@
-# Radar Zaborów 22.4
+# Radar Zaborów 22.5
 
 Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w ikony. Używa Cloudflare Pages **wraz z Pages Functions**; samo GitHub Pages nie uruchomi API.
 
@@ -37,6 +37,10 @@ Teraz ten sam widoczny zestaw, uwzględniający prognozę pozycji, wyzwala uzupe
 ## Zmiana 22.4 — trasy dla wszystkich samolotów w ustawionym zasięgu
 
 Usunięto sztywny warunek odległości 10 km z automatycznego pobierania tras. Każdy samolot widoczny na liście w bieżącym promieniu radaru (np. 30 km), z rozpoznanym callsignem, może otrzymać trasę FR24 bez klikania. Pozostawiono automatyczne grupowanie po trzy loty, cache, minimalne odstępy 180 s, blokadę nieaktualnych danych i limit 250 szacowanych kredytów na dobę. Większy zasięg może szybciej zużywać ten budżet; niczego nie dopłacamy automatycznie.
+
+## Zmiana 22.5 — prawidłowy stan pustej listy
+
+Naprawiono wyświetlanie „Oczekiwanie na dane ADS-B…” po pomyślnym pobraniu zera lotów. Wcześniejsza optymalizacja pomijała renderowanie pustego wyniku, ponieważ na starcie porównywała dwa identyczne puste zestawy kluczy. Teraz sprawdza również, czy lista rzeczywiście pokazuje właściwy komunikat. Przy poprawnej pustej odpowiedzi radar wyświetla „Brak samolotów w promieniu X km”. Pozycje, wywołania FR24 i limity kredytów nie zostały zmienione.
 
 ## Działanie
 
