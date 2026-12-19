@@ -88,13 +88,21 @@ function routeAirportHTML(airport, direction) {
     </div>
     <div class="routeAirportName">${escapeHtml(details.name || 'Nazwa lotniska nieznana')}</div></div>`;
 }
+const ROUTE_LOOKUP_MESSAGES = Object.freeze({
+  callsign_missing:'FR24: nie znaleziono aktualnego lotu po callsignie',
+  flight_ended:'FR24: znaleziono tylko zakończony lot',
+  hex_mismatch:'FR24: identyfikator ICAO24 nie pasuje',
+  registration_mismatch:'FR24: numer rejestracyjny nie pasuje',
+  outdated:'FR24: dane lotu są zbyt stare',
+  airports_missing:'FR24: lot znaleziony, ale brak kodów lotnisk',
+});
 function routeHTML(f) {
   if (!f.from?.code && !f.to?.code) {
     // Nie przedstawiaj wyłączonego FR24 ani błędu API jako nieznanej trasy.
     const msg = !autoPreferred ? 'FR24: automatyczne trasy wstrzymane na terminalu'
       : !autoReady ? 'FR24: ' + autoReason
       : autoFetchError ? 'FR24: ' + autoFetchError
-      : f.route_status === 'fr24_unavailable' ? 'FR24: brak potwierdzonej trasy'
+      : f.route_status === 'fr24_unavailable' ? (ROUTE_LOOKUP_MESSAGES[f.route_lookup_status] || 'FR24: brak potwierdzonej trasy')
       : 'Trasa nieznana / oczekuje na dane';
     return `<div class="routeUnavailable">${escapeHtml(msg)}</div>`;
   }
@@ -971,7 +979,7 @@ async function autoRoutesIfNeeded(epoch){
       if(epoch!==requestEpoch||!canPoll())continue;
       if(!found || !(found.from||found.to)){
         const prev=meta.get(k(f))||{};
-        meta.set(k(f),{...prev,route_status:'fr24_unavailable'});
+        meta.set(k(f),{...prev,route_status:'fr24_unavailable',route_lookup_status:found?.lookup_status||'unknown'});
         continue;
       }
       const prev=meta.get(k(f))||{};

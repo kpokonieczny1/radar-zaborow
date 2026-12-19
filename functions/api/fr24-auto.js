@@ -1,4 +1,5 @@
-// Radar Zaborów 21.6 — FR24 auto routes, conditional on explicit FR24 written permission.
+import { matchRoute, estimateCredits } from './fr24-match.js';
+// Radar Zaborów 22.2 — FR24 auto routes (fail closed until provider permission).
 // This endpoint NEVER retrieves FR24 flight positions to be displayed as positions.
 // Fail CLOSED unless BOTH enable flags and Cloudflare D1 binding are set.
 const URL_FR24='https://fr24api.flightradar24.com/api/flight-summary/light';
@@ -23,22 +24,6 @@ function normalize(raw){
   return {callsign,hex:/^[A-F0-9]{6}$/.test(hex)?hex:'',registration:/^[A-Z0-9-]{3,15}$/.test(reg)?reg:''};
 }
 const key=a=>[a.callsign,a.hex,a.registration].join('|');
-function airport(icao,iata){const o=norm(icao),i=norm(iata);const code=/^[A-Z]{4}$/.test(o)?o:/^[A-Z]{3}$/.test(i)?i:'';return code?{code,name:null,country_iso3:null}:null;}
-function dateTs(x){if(!x)return NaN;let s=String(x).trim().replace(' ','T');if(!/[zZ]$|[+-]\d\d:\d\d$/.test(s))s+='Z';return Date.parse(s);}
-function routeFor(a,rows){
-  for(const row of rows){
-    if(norm(row.callsign)!==a.callsign||row.flight_ended===true)continue;
-    const hex=norm(row.hex).replace(/^~/,''),reg=norm(row.reg||row.registration).replace(/\s/g,'');
-    if(a.hex&&hex&&a.hex!==hex)continue;
-    if(a.registration&&reg&&a.registration!==reg)continue;
-    const last=dateTs(row.last_seen);
-    if(Number.isFinite(last)&&Math.abs(Date.now()-last)>45*60_000)continue;
-    const from=airport(row.origin_icao||row.orig_icao,row.orig_iata);
-    const to=airport(row.destination_icao||row.dest_icao,row.dest_iata);
-    if(from||to)return {from,to,flight_number:norm(row.flight)||null};
-  }
-  return null;
-}
 async function daily(e){
   const r=await e.RADAR_DB.prepare('SELECT spent,next_at FROM radar_fr24_budget WHERE day=?').bind(day()).first();
   return {daily_used:Math.max(0,Number(r?.spent)||0),daily_budget:budget(e)};
@@ -89,17 +74,17 @@ export async function onRequestPost(ctx){
     if(!Array.isArray(jsonData?.data))return result({error:'Nieznany format odpowiedzi FR24'},502);
     const rows=jsonData.data;
     // 1 credit for empty result; each live flight 1, each historical <=30 days 2.
-    const actual=Math.min(reserve,Math.max(1,rows.reduce((s,r)=>s+(r.flight_ended?2:1),0)));
+    const actual=estimateCredits(rows,reserve);
     if(actual<reserve){await e.RADAR_DB.prepare('UPDATE radar_fr24_budget SET spent=MAX(0,spent-?) WHERE day=?')
       .bind(reserve-actual,day()).run();}
     for(const a of pending){
-      const matched=routeFor(a,rows);
-      const ttl=matched?45*60:15*60;
+      const matched=matchRoute(a,rows);
+      const ttl=matched.lookup_status==='matched'?45*60:15*60;
       await e.RADAR_DB.prepare(`INSERT INTO radar_fr24_routes(route_key,data_json,expires_at,created_at)
         VALUES(?,?,?,?) ON CONFLICT(route_key) DO UPDATE SET
         data_json=excluded.data_json,expires_at=excluded.expires_at,created_at=excluded.created_at`)
         .bind(key(a),JSON.stringify(matched),stamp+ttl,stamp).run();
-      out.push({callsign:a.callsign,hex:a.hex,...(matched||{})});
+      out.push({callsign:a.callsign,hex:a.hex,...matched});
     }
     return result({routes:out,cache_hit:false,credits_estimate:actual,next_request_seconds:45,...await daily(e)});
   }catch(error){return result({error:'Błąd modułu FR24 AUTO; '+String(error?.message||error)},502);}

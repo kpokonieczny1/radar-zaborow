@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {onRequestGet as routeStatus, onRequestPost as routeRequest} from '../functions/api/fr24-auto.js';
+import {matchRoute, estimateCredits} from '../functions/api/fr24-match.js';
 
 const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -18,6 +19,7 @@ test('frontend parses, asks only ADS-B for positions and selects near flights fo
   assert.match(js, /fetch\(apiUrl\(\)/);
   assert.doesNotMatch(js, /sourceMode|fr24Pin|changeMode\(/);
   assert.match(js, /Number\.isFinite\(f\.km\) && f\.km <= 10/);
+  assert.match(js, /ROUTE_LOOKUP_MESSAGES/);
 });
 
 test('OpenSky is removed; both ADS-B providers remain', () => {
@@ -36,4 +38,32 @@ test('FR24 remains fail-closed without explicit provider permission', async () =
   assert.match(state.reason, /zgoda/i);
   const post = await routeRequest({env,request:new Request('https://radar.invalid/api/fr24-auto',{method:'POST'})});
   assert.equal(post.status, 403);
+});
+
+test('live flight with matching aircraft provides origin and destination', () => {
+  const identity={callsign:'LOT123',hex:'48ABCD',registration:'SP-LAB'};
+  const now=Date.now();
+  const result=matchRoute(identity,[{
+    callsign:'LOT123',hex:'48ABCD',reg:'SP-LAB',flight_ended:false,
+    last_seen:new Date(now-2*60_000).toISOString(),
+    origin_icao:'EDDF',destination_icao:'EPWA',flight:'LO123'
+  }],now);
+  assert.equal(result.lookup_status,'matched');
+  assert.equal(result.from.code,'EDDF');
+  assert.equal(result.to.code,'EPWA');
+});
+
+test('diagnostic distinguishes unmatched ICAO identity from missing callsign', () => {
+  const a={callsign:'LOT123',hex:'48ABCD',registration:'SP-LAB'};
+  const records=[{callsign:'LOT123',hex:'48FFFF',reg:'SP-LAB',flight_ended:false}];
+  assert.equal(matchRoute(a,records).lookup_status,'hex_mismatch');
+  assert.equal(matchRoute({...a,callsign:'LOT999'},records).lookup_status,'callsign_missing');
+});
+
+test('historical flight_ended string is not displayed as live, billed correctly', () => {
+  const a={callsign:'LOT123',hex:'48ABCD',registration:'SP-LAB'};
+  const hist={callsign:'LOT123',hex:'48ABCD',reg:'SP-LAB',flight_ended:'true',
+    origin_icao:'EDDF',destination_icao:'EPWA'};
+  assert.equal(matchRoute(a,[hist]).lookup_status,'flight_ended');
+  assert.equal(estimateCredits([hist,{flight_ended:'false'}]),3);
 });
