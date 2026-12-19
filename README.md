@@ -1,4 +1,4 @@
-# Radar Zaborów 22.3
+# Radar Zaborów 22.4
 
 Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w ikony. Używa Cloudflare Pages **wraz z Pages Functions**; samo GitHub Pages nie uruchomi API.
 
@@ -34,11 +34,15 @@ Poprawiono błąd: wyświetlana odległość była wyliczana z pozycji przewidyw
 
 Teraz ten sam widoczny zestaw, uwzględniający prognozę pozycji, wyzwala uzupełnianie tras również między odczytami. Prognozowane pozycje nie są nowymi pomiarami, a wykrycie w strefie na podstawie prognozy jest obarczone niepewnością. Serwerowy limit kredytów, 180-sekundowe odstępy, cache oraz wymaganie zgody FR24 pozostają bez zmian. Nie dodano cyklicznych płatnych zapytań bez nowego kandydata.
 
+## Zmiana 22.4 — trasy dla wszystkich samolotów w ustawionym zasięgu
+
+Usunięto sztywny warunek odległości 10 km z automatycznego pobierania tras. Każdy samolot widoczny na liście w bieżącym promieniu radaru (np. 30 km), z rozpoznanym callsignem, może otrzymać trasę FR24 bez klikania. Pozostawiono automatyczne grupowanie po trzy loty, cache, minimalne odstępy 180 s, blokadę nieaktualnych danych i limit 250 szacowanych kredytów na dobę. Większy zasięg może szybciej zużywać ten budżet; niczego nie dopłacamy automatycznie.
+
 ## Działanie
 
 - Domyślny środek: Zaborów (52.2629444444, 20.6860833333), promień **10 km**; zachowane inne środki i ustawienia lokalne (stare ustawienia interwału są migrowane przy odczycie).
 - Pozycje ADS-B: 30 s przy wykrytych lotach, 60 s bez nich, jeśli pozwala źródło. Awaryjne ADSB.lol wymaga min. 180 s. Jednosekundowe przesuwanie ikon jest **szacowaniem**, a nie pomiarem.
-- Opcjonalny automat FR24 sprawdza trasę tylko samolotu z **aktualnych danych i wewnątrz 10 km**. Maks. 3 callsigny na zapytanie, pamięć wyników, odstęp co najmniej 180 s i domyślny budżet 250 oszacowanych kredytów dziennie.
+- Opcjonalny automat FR24 sprawdza trasy samolotów z **aktualnych danych, widocznych w wybranym zasięgu radaru**. Maks. 3 callsigny na zapytanie, pamięć wyników, odstęp co najmniej 180 s i domyślny budżet 250 oszacowanych kredytów dziennie.
 - Nieznana/niepełna trasa pozostaje oznaczona, bez domyślania się. Zdjęcia są dodatkiem, nie wymagają FR24.
 - Nocna przerwa 00:00–06:00 (Europe/Warsaw), ręczne zatrzymanie i zatrzymanie przy ukrytej karcie. Przy problemach API ostatnie dane są najwyżej 10 min oznaczone jako nieaktualne; wtedy nie pytamy FR24.
 

@@ -13,14 +13,14 @@ test('HTML loads one external stylesheet and script', () => {
   assert.doesNotMatch(html, /<style\b|<script>/);
 });
 
-test('frontend parses, asks only ADS-B for positions and selects near flights for routes', () => {
+test('frontend parses, uses ADS-B positions and considers all visible flights for routes', () => {
   const js = source('assets/radar.js');
   assert.doesNotThrow(() => new Function(js));
   assert.match(js, /fetch\(apiUrl\(\)/);
   assert.doesNotMatch(js, /sourceMode|fr24Pin|changeMode\(/);
-  assert.match(js, /Number\.isFinite\(f\.km\) && f\.km <= 10/);
+  assert.doesNotMatch(js, /return Number\.isFinite\(f\.km\) && f\.km <= 10/);
   assert.match(js, /const needs=visiblePredictions\(now\)\.filter/);
-  assert.match(js, /visible\.some\(f => f\.km <= 10\)/);
+  assert.ok(js.includes("visible.some(f => /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))"));
   assert.match(js, /if\(!autoRouteTimer\)scheduleAutoRoutes\(epoch\)/);
   assert.match(js, /ROUTE_LOOKUP_MESSAGES/);
 });

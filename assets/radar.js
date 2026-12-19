@@ -940,9 +940,8 @@ async function autoRoutesIfNeeded(epoch){
   // ze zrzutu ADS-B. Pozycje pomiędzy odczytami są oznaczoną prognozą.
   const needs=visiblePredictions(now).filter(f=>{
     const id=autoRouteIdentity(f),prev=routeState.get(id)||0;
-    // Trasy pytamy tylko dla statków powietrznych wewnątrz strefy 10 km.
-    return Number.isFinite(f.km) && f.km <= 10
-      && /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
+    // Trasy dla wszystkich widocznych samolotów w ustawionym zasięgu radaru.
+    return /^[A-Z0-9]{3,10}$/.test(String(f.flight||''))
       && !f.from && !f.to && !meta.get(k(f))?.from && !meta.get(k(f))?.to
       && now>prev;
   }).slice(0,3); // Trzy callsigny w jednym zapytaniu: limit=6 chroni przed wypieraniem wyników.
@@ -1193,12 +1192,11 @@ setInterval(() => {
     updateVisibleCounts(visible);
     radarPoints(visible);
     paintCards(false, visible);
-    // Przy ADSB.lol pomiary mogą być co 180 s. Samolot może wlecieć
-    // w strefę 10 km między pomiarami — wtedy uzupełnij jego trasę.
-    // Sam lokalny timer nie zużywa kredytów FR24: żądania ograniczają
-    // autoPending, routeState, autoNextAttempt i serwerowy budżet D1.
+    // Przy dłuższych odstępach ADS-B lista lotów zmienia się też w wyniku
+    // prognozowania. Trasy próbujemy ustalać dla wszystkich widocznych lotów.
+    // Sam timer nie zużywa kredytów: serwer nadal kontroluje budżet i cache.
     if (!lastDataStale && autoPreferred && autoReady && !autoPending
-        && visible.some(f => f.km <= 10)) {
+        && visible.some(f => /^[A-Z0-9]{3,10}$/.test(String(f.flight||'')))) {
       void autoRoutesIfNeeded(requestEpoch);
     }
   }
