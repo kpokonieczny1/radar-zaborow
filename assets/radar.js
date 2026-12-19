@@ -238,7 +238,6 @@ function renderCenter() {
   el('radarCenterName').textContent = label === 'Własny środek' ? 'Środek' : label;
   el('radar').setAttribute('aria-label', `Pozycje samolotów względem punktu ${display}`);
 }
-renderCenter();
 
 // Bezpłatny wiek (jeśli jest dostępny) nie korzysta z płatnych API.
 // Pozytywne dane pamiętamy 30 dni, brak rekordu 6 godzin.
@@ -266,6 +265,8 @@ let lastDetailAttempt = 0;
 let requestEpoch = 0;
 let pollSerial = 0;
 let cardKeys = '';
+// Inicjuj widok dopiero po utworzeniu stanu używanego przez pollingInterval().
+renderCenter();
 const airportDirectory = new Map([
   ['QPB', {name:'Warszawa-Babice', country_iso3:'POL'}],
   ['EPBC', {name:'Warszawa-Babice', country_iso3:'POL'}],
