@@ -8,13 +8,11 @@
   <link rel="stylesheet" href="assets/radar.css?v=22.4">
 </head>
 <body>
-  <header class="header">
-    <div>
-      <h1>✈ Radar Zaborów <span class="versionLabel" aria-label="Wersja 22.4">22.4</span></h1>
-      <p class="sub" id="centerSubtitle">Samoloty wokół Zaborowa · 52°15′46,6″ N, 20°41′09,9″ E</p>
-    </div>
-    <div class="pill" id="status" role="status">Łączenie z radarem…</div>
-  </header>
+  <!-- Górna belka usunięta. Ukryte węzły zachowują zgodność z logiką radaru. -->
+  <div hidden>
+    <span id="centerSubtitle"></span>
+    <span id="status"></span>
+  </div>
 
   <nav class="controls" aria-label="Ustawienia radaru">
     <div class="quickBar">
