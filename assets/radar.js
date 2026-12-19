@@ -89,7 +89,15 @@ function routeAirportHTML(airport, direction) {
     <div class="routeAirportName">${escapeHtml(details.name || 'Nazwa lotniska nieznana')}</div></div>`;
 }
 function routeHTML(f) {
-  if (!f.from?.code && !f.to?.code) return `<div class="routeUnavailable">${escapeHtml(f.route_status==='fr24_unavailable' ? 'FR24: brak potwierdzonej trasy' : 'Trasa nieznana / oczekuje na dane')}</div>`;
+  if (!f.from?.code && !f.to?.code) {
+    // Nie przedstawiaj wyłączonego FR24 ani błędu API jako nieznanej trasy.
+    const msg = !autoPreferred ? 'FR24: automatyczne trasy wstrzymane na terminalu'
+      : !autoReady ? 'FR24: ' + autoReason
+      : autoFetchError ? 'FR24: ' + autoFetchError
+      : f.route_status === 'fr24_unavailable' ? 'FR24: brak potwierdzonej trasy'
+      : 'Trasa nieznana / oczekuje na dane';
+    return `<div class="routeUnavailable">${escapeHtml(msg)}</div>`;
+  }
   return `<div class="routeStrip" aria-label="Trasa lotu${!f.to?.code ? ' – cel nieznany' : ''}">
     ${routeAirportHTML(f.from, 'origin')}
     <span class="routeArrow" aria-hidden="true">➜</span>
@@ -843,6 +851,7 @@ let autoPreferred = true; // domyślnie automat, bez ręcznego włączania przy 
 try { autoPreferred = localStorage.getItem(AUTO_KEY) !== 'off'; } catch {}
 let autoReady = false;
 let autoReason = 'Sprawdzam konfigurację FR24…';
+let autoFetchError = ''; // Błąd ostatniego zapytania o trasę; nigdy nie ukrywaj go w UI.
 let autoDailySpent = 0;
 let autoDailyLimit = 0;
 let autoLastStatus = 0;
@@ -876,7 +885,9 @@ function renderSourceMode(){
   el('creditsCheck').disabled = false;
   el('creditsUsed').textContent = `FR24 auto: ${autoDailySpent}/${autoDailyLimit||'—'} kr.`;
   el('creditsUsed').title = 'Szacunkowe dzienne zużycie automatycznego sprawdzania tras FR24; nie jest to saldo konta';
-  el('creditsLeft').textContent = active ? 'Tryb automatyczny' : (!autoPreferred ? 'Pauza lokalna' : autoReason);
+  el('creditsLeft').textContent = !autoPreferred ? 'Pauza lokalna'
+    : !autoReady ? autoReason
+    : autoFetchError ? autoFetchError : 'Tryb automatyczny';
   el('creditsLeft').title = 'Stan automatu FR24, nie raport całego konta';
   renderCenter();
 }
@@ -893,10 +904,12 @@ async function refreshAutoStatus(force=false){
     const data=await response.json();
     autoReady=Boolean(data.enabled);
     autoReason=String(data.reason||'Brak uprawnienia lub zabezpieczenia');
+    if (!autoReady) autoFetchError = '';
     autoDailySpent=Number(data.daily_used)||0;
     autoDailyLimit=Number(data.daily_budget)||0;
   }catch{autoReady=false;autoReason='Nie udało się sprawdzić FR24 auto';}
   renderSourceMode();
+  if (current.length) paintCards(true);
   // Konfiguracja FR24 często dociera PO pierwszym zestawie pozycji.
   // Wtedy uruchom automatyczne trasy bez ręcznego „Odśwież”.
   scheduleAutoRoutes(requestEpoch);
@@ -905,6 +918,7 @@ el('fr24Source').addEventListener('click',()=>{
   autoPreferred=!autoPreferred;
   try{localStorage.setItem(AUTO_KEY,autoPreferred?'on':'off')}catch{}
   renderSourceMode();
+  if (current.length) paintCards(true);
   if(!autoPreferred)clearAutoRouteTimer();
   else void refreshAutoStatus(true);
 });
@@ -931,7 +945,12 @@ async function autoRoutesIfNeeded(epoch){
       body:JSON.stringify({aircraft:needs.map(f=>({callsign:f.flight,hex:f.hex,registration:f.registration}))})
     });
     const data=await response.json();
-    if(!response.ok){autoNextAttempt=Date.now()+10*60_000;return;}
+    if(!response.ok){
+      autoFetchError = String(data?.error || data?.detail || 'HTTP ' + response.status);
+      autoNextAttempt = Date.now()+10*60_000;
+      return;
+    }
+    autoFetchError = '';
     autoDailySpent=Number(data.daily_used)||0;
     autoDailyLimit=Number(data.daily_budget)||autoDailyLimit;
     const deferred=Boolean(data.deferred);
@@ -964,10 +983,14 @@ async function autoRoutesIfNeeded(epoch){
     if(epoch===requestEpoch && canPoll()){
       cardKeys='';paintCards(true);void enrichAirports();
     }
-  }catch{autoNextAttempt=Date.now()+5*60_000;}
+  }catch{
+    autoFetchError = 'Błąd połączenia z modułem tras';
+    autoNextAttempt = Date.now()+5*60_000;
+  }
   finally{
     autoPending=false;
     renderSourceMode();
+    if (epoch===requestEpoch && canPoll()) paintCards(true);
     // Po deferred lub po pierwszej partii 3 lotów ponów automatycznie.
     // Nie wymuszamy ponownego pobrania pozycji ADS-B.
     if(epoch===requestEpoch)scheduleAutoRoutes(epoch);
