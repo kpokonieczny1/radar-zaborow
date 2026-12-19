@@ -19,6 +19,9 @@ test('frontend parses, asks only ADS-B for positions and selects near flights fo
   assert.match(js, /fetch\(apiUrl\(\)/);
   assert.doesNotMatch(js, /sourceMode|fr24Pin|changeMode\(/);
   assert.match(js, /Number\.isFinite\(f\.km\) && f\.km <= 10/);
+  assert.match(js, /const needs=visiblePredictions\(now\)\.filter/);
+  assert.match(js, /visible\.some\(f => f\.km <= 10\)/);
+  assert.match(js, /if\(!autoRouteTimer\)scheduleAutoRoutes\(epoch\)/);
   assert.match(js, /ROUTE_LOOKUP_MESSAGES/);
 });
 

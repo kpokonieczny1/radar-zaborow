@@ -933,9 +933,12 @@ el('fr24Source').addEventListener('click',()=>{
 el('creditsCheck').addEventListener('click',()=>{void refreshAutoStatus(true);});
 async function autoRoutesIfNeeded(epoch){
   if(lastDataStale||epoch!==requestEpoch||!autoPreferred||!autoReady||!canPoll()||autoPending)return;
-  if(Date.now()<autoNextAttempt){scheduleAutoRoutes(epoch);return;}
+  // Gdy sprawdzamy strefę co sekundę, nie resetuj już ustawionego timera.
+  if(Date.now()<autoNextAttempt){if(!autoRouteTimer)scheduleAutoRoutes(epoch);return;}
   const now=Date.now();
-  const needs=current.filter(f=>{
+  // Korzystaj z pozycji widocznych na radarze, nie z przestarzałej odległości
+  // ze zrzutu ADS-B. Pozycje pomiędzy odczytami są oznaczoną prognozą.
+  const needs=visiblePredictions(now).filter(f=>{
     const id=autoRouteIdentity(f),prev=routeState.get(id)||0;
     // Trasy pytamy tylko dla statków powietrznych wewnątrz strefy 10 km.
     return Number.isFinite(f.km) && f.km <= 10
@@ -1190,6 +1193,14 @@ setInterval(() => {
     updateVisibleCounts(visible);
     radarPoints(visible);
     paintCards(false, visible);
+    // Przy ADSB.lol pomiary mogą być co 180 s. Samolot może wlecieć
+    // w strefę 10 km między pomiarami — wtedy uzupełnij jego trasę.
+    // Sam lokalny timer nie zużywa kredytów FR24: żądania ograniczają
+    // autoPending, routeState, autoNextAttempt i serwerowy budżet D1.
+    if (!lastDataStale && autoPreferred && autoReady && !autoPending
+        && visible.some(f => f.km <= 10)) {
+      void autoRoutesIfNeeded(requestEpoch);
+    }
   }
 }, ANIMATION_MS);
 radarPoints();

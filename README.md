@@ -1,4 +1,4 @@
-# Radar Zaborów 22.2
+# Radar Zaborów 22.3
 
 Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w ikony. Używa Cloudflare Pages **wraz z Pages Functions**; samo GitHub Pages nie uruchomi API.
 
@@ -27,6 +27,12 @@ Przy braku trasy terminal pokazuje konkretną przyczynę: zatrzymane trasy, brak
 Odpowiedź FR24 może poprawnie zawierać rekordy, mimo że żaden nie pasuje do obserwowanego samolotu. W terminalu odróżniamy: brak callsignu, zakończony lot, niezgodność ICAO24 lub rejestracji, zbyt stary rekord i brak kodów lotnisk. Dodatkowy moduł `functions/api/fr24-match.js` testuje te warunki bez płatnych zapytań. Wartość `lookup_status` jest zapisywana razem z trasą w D1 przez 15–45 minut.
 
 Poprawiono też rozpoznawanie flagi `flight_ended` zapisanej jako wartość logiczna lub tekst przy szacowaniu kredytów. Bez zmian limitu 250/dzień, odświeżania, klucza API i warunku licencyjnego.
+
+## Zmiana 22.3 — automatyczne trasy dla samolotów wchodzących w strefę między pomiarami
+
+Poprawiono błąd: wyświetlana odległość była wyliczana z pozycji przewidywanej, a wyzwalacz tras FR24 sprawdzał **nieaktualną odległość z ostatniego pomiaru**. Przy awaryjnym ADSB.lol (co ok. 180 s) samolot mógł pojawić się na radarze wewnątrz 10 km bez rozpoczęcia sprawdzania trasy.
+
+Teraz ten sam widoczny zestaw, uwzględniający prognozę pozycji, wyzwala uzupełnianie tras również między odczytami. Prognozowane pozycje nie są nowymi pomiarami, a wykrycie w strefie na podstawie prognozy jest obarczone niepewnością. Serwerowy limit kredytów, 180-sekundowe odstępy, cache oraz wymaganie zgody FR24 pozostają bez zmian. Nie dodano cyklicznych płatnych zapytań bez nowego kandydata.
 
 ## Działanie
 
