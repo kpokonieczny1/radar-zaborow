@@ -1,4 +1,4 @@
-// Radar Zaborów 22.0 — interfejs. ADS-B: pozycje; FR24: opcjonalne trasy za zgodą dostawcy.
+// Radar Zaborów 22.1 — interfejs. ADS-B: pozycje; FR24: opcjonalne trasy za zgodą dostawcy.
 'use strict';
 const CENTERS = Object.freeze({
   Zaborów: Object.freeze({lat:52.2629444444, lon:20.6860833333}),

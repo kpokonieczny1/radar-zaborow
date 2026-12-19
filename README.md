@@ -1,4 +1,4 @@
-# Radar Zaborów 22.0
+# Radar Zaborów 22.1
 
 Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w ikony. Używa Cloudflare Pages **wraz z Pages Functions**; samo GitHub Pages nie uruchomi API.
 
@@ -17,6 +17,10 @@ Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w 
 | `schema.sql` | Tabele Cloudflare D1 dla budżetu i pamięci tras |
 
 Stare nieużywane endpointy FR24 Sandbox, ręcznych tras i licznika zostały usunięte. Przestarzała kopia JavaScript (`browser-test.js`) zastąpiona testami w `tests/`. Historia zmian pozostaje w Git.
+
+## Zmiana 22.1
+
+Przy braku trasy terminal pokazuje konkretną przyczynę: zatrzymane trasy, brak uprawnienia, brak konfiguracji, błąd modułu lub faktyczny brak danych. Błędy żądań nie są już cicho ignorowane; nie wykonuje to żadnych dodatkowych płatnych zapytań.
 
 ## Działanie
 
