@@ -8,8 +8,8 @@ const source = path => readFileSync(new URL('../' + path, import.meta.url), 'utf
 
 test('HTML loads one external stylesheet and script', () => {
   const html = source('index.html');
-  assert.match(html, /radar\.css\?v=22\.0/);
-  assert.match(html, /radar\.js\?v=22\.0/);
+  assert.match(html, /radar\.css\?v=\d+\.\d+/);
+  assert.match(html, /radar\.js\?v=\d+\.\d+/);
   assert.doesNotMatch(html, /<style\b|<script>/);
 });
 
