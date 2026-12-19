@@ -1,4 +1,4 @@
-// Radar Zaborów 22.0: pozycje wyłącznie z adsb.fi, zapasowo ADSB.lol.
+// Radar Zaborów 22.6: adsb.fi jest regularnie ponawiane, ADSB.lol chronione cache 180 s.
 const DEFAULT = {lat:52.2629444444,lon:20.6860833333};
 const HDR = {'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const AIRLINES = {LOT:['LOT Polish Airlines','LO'],RYR:['Ryanair','FR'],WZZ:['Wizz Air','W6'],DLH:['Lufthansa','LH'],BAW:['British Airways','BA'],KLM:['KLM','KL'],AFR:['Air France','AF'],SAS:['Scandinavian Airlines','SK'],ENT:['Enter Air','E4'],EZY:['easyJet','U2'],UAE:['Emirates','EK'],THY:['Turkish Airlines','TK']};
@@ -21,7 +21,7 @@ function normalizeAdsb(row){
   const a=num(row.alt_baro),alt=a===null?num(row.alt_geom):a,speed=num(row.gs),heading=num(row.track);
   return {...flightBase(row),lat:num(row.lat),lon:num(row.lon),altitude_m:alt===null?null:Math.round(alt*.3048),speed_kmh:speed===null?null:Math.round(speed*1.852),track:heading,kind:classify(row.t,row.category),km:0};
 }
-// Token OAuth przechowywany wyłącznie w pamięci izolatu, bez wycieku do frontendu/cache.
+// Ograniczenia i przerwy dostawców są zachowywane w pamięci izolatu.
 let adsbBlockedUntil=0,adsbfiBlockedUntil=0,adsbLastError='',adsbfiLastError='';
 // adsb.fi v3 jest zgodne z readsb/ADSB.lol: pole ac, pozycje lat/lon,
 // prędkość gs (węzły), wysokość alt_baro (stopy).
@@ -117,47 +117,57 @@ async function getAdsb(env,a){
   // Limit darmowego źródła: bez nowych pozycyjnych zapytań przez ~180 s.
   return {source:'ADSB.lol',flights:rows,ttl:175,next_poll_seconds:180,source_credits_remaining:null};
 }
-function cacheRequest(ctx,source,a){return new Request(new URL(`/__radar_v21/${source}/${a.lat.toFixed(4)}_${a.lon.toFixed(4)}_${a.radius.toFixed(1)}`,ctx.request.url));}
+function cacheRequest(ctx,source,a){return new Request(new URL(`/__radar_v226/${source}/${a.lat.toFixed(4)}_${a.lon.toFixed(4)}_${a.radius.toFixed(1)}`,ctx.request.url));}
 async function getCache(ctx,source,a){try{const hit=await caches.default.match(cacheRequest(ctx,source,a));return hit?await hit.json():null;}catch{return null;}}
 async function putCache(ctx,source,a,snapshot,seconds){try{ctx.waitUntil(caches.default.put(cacheRequest(ctx,source,a),new Response(JSON.stringify(snapshot),{headers:{'content-type':'application/json','cache-control':`public, max-age=${seconds}`}})).catch(()=>{}));}catch{}}
+function snapshotOf(result,a,warning=null){
+  return {
+    source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
+    flights:result.flights,count:result.flights.length,
+    inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
+    // Klient może co 30–60 s sprawdzić, czy główne adsb.fi znów odpowiada.
+    // Nie oznacza to nowych danych ADSB.lol; te są chronione osobnym cache.
+    next_poll_seconds:30,
+    source_refresh_seconds:result.source==='ADSB.lol'?180:30,
+    source_credits_remaining:result.source_credits_remaining,
+    warning,credits_estimate:0,cache_hit:false,stale:false
+  };
+}
 async function loadFreePositions(ctx,a){
-  const cached=await getCache(ctx,'free',a);
-  if(cached)return {...cached,cache_hit:true};
+  // Nie utrzymuj zapasowego ADSB.lol w tym samym cache co główne adsb.fi:
+  // inaczej fallback o TTL 175 s blokował powrót do szybszego źródła.
+  const primaryCache=await getCache(ctx,'primary',a);
+  if(primaryCache)return {...primaryCache,cache_hit:true};
+  let primaryError=null;
   try{
-    // adsb.fi jest źródłem domyślnym, ADSB.lol wyłącznie rezerwowym.
-    // Nie traktujemy poprawnej pustej listy jako awarii ani nie wywołujemy
-    // równocześnie dwóch dostawców.
-    let result=null,primaryError=null;
-    try{result=await getAdsbFi(ctx.env||{},a);}
-    catch(e){primaryError=e;}
-    if(!result){
-      try{result=await getAdsb(ctx.env||{},a);}
-      catch(backupError){
-        const error=new Error((primaryError?.message||'adsb.fi: brak odpowiedzi')+
-          '; '+String(backupError?.message||'ADSB.lol: brak odpowiedzi'));
-        // Spróbuj ponownie wtedy, gdy chociaż jeden dostawca może już
-        // odpowiedzieć; bez wcześniejszych zapytań w trakcie cooldownów.
-        error.retrySeconds=Math.max(60,Math.min(Number(primaryError?.retrySeconds)||180,
-          Number(backupError?.retrySeconds)||180));
-        throw error;
-      }
-    }
-    const snapshot={source:result.source,source_mode:'free',center:{lat:a.lat,lon:a.lon},radius_km:a.radius,
-      flights:result.flights,count:result.flights.length,inside_10km:result.flights.filter(x=>x.km<=10).length,updated:now(),
-      next_poll_seconds:result.next_poll_seconds,source_credits_remaining:result.source_credits_remaining,
-      warning:primaryError?String(primaryError.message||primaryError):null,credits_estimate:0,cache_hit:false,stale:false};
-    await putCache(ctx,'free',a,snapshot,result.ttl);
-    // Oddzielny, maks. 10-minutowy zapis ostatniego poprawnego odczytu.
-    // Nie udajemy, że stare dane są bieżące: frontend je oznacza i nie animuje.
+    const primary=await getAdsbFi(ctx.env||{},a);
+    const snapshot=snapshotOf(primary,a);
+    await putCache(ctx,'primary',a,snapshot,primary.ttl);
     await putCache(ctx,'last_good',a,snapshot,600);
     return snapshot;
-  }catch(error){
+  }catch(e){primaryError=e;}
+  const warning=String(primaryError?.message||primaryError||'adsb.fi: niedostępne');
+  // Przy zapasowym źródle zachowaj pierwotny timestamp. Kliknięcie
+  // „Odśwież” ani sprawdzanie co 30 s nie mogą wymuszać ponownych 500/dzień.
+  const backupCache=await getCache(ctx,'backup',a);
+  if(backupCache)return {...backupCache,cache_hit:true,warning,
+    next_poll_seconds:30,source_refresh_seconds:180};
+  try{
+    const backup=await getAdsb(ctx.env||{},a);
+    const snapshot=snapshotOf(backup,a,warning);
+    await putCache(ctx,'backup',a,snapshot,Math.max(175,backup.ttl));
+    await putCache(ctx,'last_good',a,snapshot,600);
+    return snapshot;
+  }catch(backupError){
+    const error=new Error(warning+'; '+String(backupError?.message||backupError));
+    error.retrySeconds=Math.max(60,Math.min(
+      Number(primaryError?.retrySeconds)||180,Number(backupError?.retrySeconds)||180));
     const last=await getCache(ctx,'last_good',a);
     const age=Date.now()-Date.parse(last?.updated||'');
     if(last && Number.isFinite(age) && age>=0 && age<=10*60_000){
-      return {...last,cache_hit:true,stale:true,warning:String(error?.message||error),
-        retry_seconds:Math.max(60,Number(error?.retrySeconds)||180),
-        next_poll_seconds:Math.max(180,Number(error?.retrySeconds)||180)};
+      return {...last,cache_hit:true,stale:true,warning:error.message,
+        retry_seconds:error.retrySeconds,next_poll_seconds:Math.max(180,error.retrySeconds),
+        source_refresh_seconds:180};
     }
     throw error;
   }

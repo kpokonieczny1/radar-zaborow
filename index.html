@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1525">
-  <title>Radar Zaborów 22.5 · radar hybrydowy ADS-B / FR24</title>
-  <link rel="stylesheet" href="assets/radar.css?v=22.5">
+  <title>Radar Zaborów 22.6 · radar hybrydowy ADS-B / FR24</title>
+  <link rel="stylesheet" href="assets/radar.css?v=22.6">
 </head>
 <body>
   <!-- Górna belka usunięta. Ukryte węzły zachowują zgodność z logiką radaru. -->
@@ -51,11 +51,11 @@
         <input class="settingInput" id="longitudeInput" type="text" inputmode="decimal" autocomplete="off" value="20.68608333" aria-describedby="coordsHint">
       </div>
       <div class="settingField interval">
-        <label for="idleIntervalInput">ADS-B: brak lotów (s)</label>
+        <label for="idleIntervalInput">Sprawdzanie: brak lotów (s)</label>
         <input class="settingInput" id="idleIntervalInput" type="number" inputmode="numeric" min="30" max="900" step="10" value="60">
       </div>
       <div class="settingField interval">
-        <label for="activeIntervalInput">ADS-B: są loty (s)</label>
+        <label for="activeIntervalInput">Sprawdzanie: są loty (s)</label>
         <input class="settingInput" id="activeIntervalInput" type="number" inputmode="numeric" min="30" max="900" step="10" value="30">
       </div>
       <div class="settingField mapToggle">
@@ -69,7 +69,7 @@
       <span id="settingsError" class="settingsError" role="alert" aria-live="polite"></span>
       <div class="settingsStatus">
         <span id="coordsHint" class="hint">Współrzędne dziesiętne lub stopnie/minuty/sekundy (np. 52 15 46,6).</span>
-        <span class="speed" id="refreshInfo">ADS-B co 60/30 s · animacja 1 s</span>
+        <span class="speed" id="refreshInfo">Sprawdzanie co 60/30 s; zapasowe ADSB.lol: nowe dane min. 180 s</span>
       </div>
     </form>
   </nav>
@@ -112,13 +112,13 @@
   </div>
 
   <footer class="foot">
-    Pozycje: <a href="https://adsb.fi/" target="_blank" rel="noopener noreferrer">adsb.fi</a> (dane do użytku osobistego, niekomercyjnego), rezerwowo <a href="https://www.adsb.lol/" target="_blank" rel="noopener noreferrer">ADSB.lol</a> (ODbL 1.0). Odczyty adsb.fi co 30–60 s; ruch ikon co 1 s jest prognozą, nie pomiarem.
+    Pozycje: <a href="https://adsb.fi/" target="_blank" rel="noopener noreferrer">adsb.fi</a> (dane do użytku osobistego, niekomercyjnego), rezerwowo <a href="https://www.adsb.lol/" target="_blank" rel="noopener noreferrer">ADSB.lol</a> (ODbL 1.0). Sprawdzanie adsb.fi według ustawień (30/60 s); zapasowe ADSB.lol bez klucza ma osobny limit nowych odczytów ok. 180 s. Ruch ikon co 1 s jest prognozą, nie pomiarem.
     Trasy: automatyczne uzupełnianie przez FR24, gdy dane są dostępne. FR24 nie służy do pobierania pozycji.
     Zdjęcia konkretnych samolotów: Planespotters.net (z podpisem fotografa), jeśli fotografia jest dostępna. Podkład © OpenStreetMap contributors.
     Kredyty FR24: dzienny szacunek modułu (D1), nie saldo konta. Przerwa nocna 00:00–06:00 (czas Polski).
     Radar wyłączony na tablecie nie pobiera danych. Chroń płatne API przez Cloudflare Access.
   </footer>
 
-<script src="assets/radar.js?v=22.5" defer></script>
+<script src="assets/radar.js?v=22.6" defer></script>
 </body>
 </html>

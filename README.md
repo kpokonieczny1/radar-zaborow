@@ -1,4 +1,4 @@
-# Radar Zaborów 22.5
+# Radar Zaborów 22.6
 
 Terminal (mapa + lista samolotów), działający automatycznie i bez klikania w ikony. Używa Cloudflare Pages **wraz z Pages Functions**; samo GitHub Pages nie uruchomi API.
 
@@ -42,10 +42,16 @@ Usunięto sztywny warunek odległości 10 km z automatycznego pobierania tras. K
 
 Naprawiono wyświetlanie „Oczekiwanie na dane ADS-B…” po pomyślnym pobraniu zera lotów. Wcześniejsza optymalizacja pomijała renderowanie pustego wyniku, ponieważ na starcie porównywała dwa identyczne puste zestawy kluczy. Teraz sprawdza również, czy lista rzeczywiście pokazuje właściwy komunikat. Przy poprawnej pustej odpowiedzi radar wyświetla „Brak samolotów w promieniu X km”. Pozycje, wywołania FR24 i limity kredytów nie zostały zmienione.
 
+## Zmiana 22.6 — poprawka odświeżania ADS-B
+
+Odstępy 30/60 s oznaczają sprawdzanie dostępności **głównego** adsb.fi. W poprzednim kodzie przejście na zapasowe ADSB.lol tworzyło 175-sekundowy cache „free”, który całkowicie blokował próby szybkiego powrotu do adsb.fi. Teraz cache jest rozdzielony: 28 s dla adsb.fi i 175 s dla zapasowego ADSB.lol. Radar ponawia sprawdzanie głównego źródła zgodnie z ustawieniami, ale nie pobiera ponownie zapasowych danych, dopóki ich cache nie wygaśnie.
+
+Przy zapasowym ADSB.lol (bez klucza) nowe dane są ograniczone do średnio około 180 s ze względu na oficjalny limit 500 zapytań na dobę. **Nie obiecujemy odświeżania nowych pomiarów co 30/60 s, gdy adsb.fi jest niedostępne**. Przy widocznym „ADSB.lol” interfejs pokazuje osobno częstotliwość sprawdzania i częstotliwość nowych pozycji oraz komunikat błędu głównego źródła. Nie zmieniono FR24 ani limitów jego kredytów.
+
 ## Działanie
 
 - Domyślny środek: Zaborów (52.2629444444, 20.6860833333), promień **10 km**; zachowane inne środki i ustawienia lokalne (stare ustawienia interwału są migrowane przy odczycie).
-- Pozycje ADS-B: 30 s przy wykrytych lotach, 60 s bez nich, jeśli pozwala źródło. Awaryjne ADSB.lol wymaga min. 180 s. Jednosekundowe przesuwanie ikon jest **szacowaniem**, a nie pomiarem.
+- Pozycje ADS-B: sprawdzanie adsb.fi co 30 s przy wykrytych lotach, 60 s bez nich, o ile pozwala źródło. Zapasowe ADSB.lol bez klucza pobieramy najwyżej raz na ok. 180 s. Jednosekundowe przesuwanie ikon jest **szacowaniem**, a nie pomiarem.
 - Opcjonalny automat FR24 sprawdza trasy samolotów z **aktualnych danych, widocznych w wybranym zasięgu radaru**. Maks. 3 callsigny na zapytanie, pamięć wyników, odstęp co najmniej 180 s i domyślny budżet 250 oszacowanych kredytów dziennie.
 - Nieznana/niepełna trasa pozostaje oznaczona, bez domyślania się. Zdjęcia są dodatkiem, nie wymagają FR24.
 - Nocna przerwa 00:00–06:00 (Europe/Warsaw), ręczne zatrzymanie i zatrzymanie przy ukrytej karcie. Przy problemach API ostatnie dane są najwyżej 10 min oznaczone jako nieaktualne; wtedy nie pytamy FR24.

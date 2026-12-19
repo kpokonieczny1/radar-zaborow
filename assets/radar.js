@@ -196,7 +196,10 @@ let radius = 10;
 let center = { ...DEFAULT_CENTER };
 let activeMs = 30000;
 let idleMs = 60000;
-let providerMinimumMs = 30000; // adsb.fi co 30/60 s, rezerwowe ADSB.lol co 180 s
+let providerMinimumMs = 30000; // najkrótszy dopuszczalny odstęp sprawdzania
+let sourceRefreshMs = 30000; // rzeczywisty minimalny odstęp nowych danych dostawcy
+let positionSource = 'adsb.fi';
+let sourceWarning = '';
 
 try {
   const savedRadius = Number(localStorage.getItem('radar-zaborow-radius'));
@@ -224,7 +227,12 @@ function renderCenter() {
     el(id).classList.toggle('isCurrent', selected);
     el(id).setAttribute('aria-pressed', String(selected));
   }
-  el('quickSummary').textContent = `Promień ${radius.toLocaleString('pl-PL')} km · ruch 1 s · ADS-B min. ${providerMinimumMs/1000} s`;
+  const checking = pollingInterval();
+  const actual = sourceRefreshMs>checking
+    ? ` · ${positionSource}: nowe dane ≥${sourceRefreshMs/1000} s` : '';
+  el('quickSummary').textContent =
+    `Promień ${radius.toLocaleString('pl-PL')} km · sprawdzanie co ${checking/1000} s${actual} · ruch 1 s`;
+  el('quickSummary').title = sourceWarning || 'Czas kolejnego sprawdzania źródła nie zawsze oznacza nowy pomiar';
   const display = `${formatCoord(center.lat)}°, ${formatCoord(center.lon)}°`;
   el('centerSubtitle').textContent = `Samoloty · ${label} · ${display}`;
   el('radarCenterName').textContent = label === 'Własny środek' ? 'Środek' : label;
@@ -592,11 +600,18 @@ function updateVisuals(data) {
     +' s temu). Sprawdzono o '+checkedTime+'. '+(data.cache_hit?'Wynik z pamięci podręcznej.':'Nowa odpowiedź API.');
   positionsReceivedMs=snapshotAt;
   providerMinimumMs = Math.max(30000,Math.min(900000,(Number(data.next_poll_seconds)||30)*1000));
+  sourceRefreshMs = Math.max(30000,Math.min(900000,(Number(data.source_refresh_seconds)||30)*1000));
+  positionSource = String(data.source||'ADS-B');
+  sourceWarning = String(data.warning||'');
   const visible = visiblePredictions();
+  renderCenter();
   el('refreshInfo').textContent = lastDataStale
     ? '⚠ Źródła ADS-B: '+String(data.warning||'brak nowych danych')+' · kolejna próba za '
       +Math.ceil(Math.max(pollingInterval()/1000,Number(data.retry_seconds)||0)/60)+' min · pozycje zamrożone'
-    : `${data.source||'ADS-B'} · odczyt co ${pollingInterval()/1000} s · prognoza ruchu co 1 s, maks. 175 s`;
+    : `${positionSource} · sprawdzanie co ${pollingInterval()/1000} s`
+      +(sourceRefreshMs>pollingInterval()?` · nowe dane tego źródła nie częściej niż co ${sourceRefreshMs/1000} s`:'')
+      +(sourceWarning?` · główne źródło: ${sourceWarning}`:'')
+      +' · ruch ikon co 1 s to prognoza';
   el('refreshInfo').className = lastDataStale?'speed':(visible.length?'speed fast':'speed');
   updateVisibleCounts(visible);
   radarPoints(visible);
@@ -1105,7 +1120,9 @@ function applySettings(newRadius, newCenter, newActiveMs, newIdleMs) {
   } catch {}
   if (!changedArea) {
     const currentInterval = pollingInterval();
-    el('refreshInfo').textContent = `ADS-B co ${currentInterval/1000} s · ruch ikon co 1 s`;
+    el('refreshInfo').textContent = `Sprawdzanie ADS-B co ${currentInterval/1000} s`
+      +(sourceRefreshMs>currentInterval?` · ${positionSource}: dane ≥${sourceRefreshMs/1000} s`:'');
+    renderCenter();
     // Zmiana interwału nie rozpoczyna nowego płatnego zapytania, a jedynie
     // planuje następne. Żadne dodatkowe timery nie zostają w tle.
     if(!positionInFlight) schedule(currentInterval);

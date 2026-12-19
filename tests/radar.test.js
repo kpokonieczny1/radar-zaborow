@@ -100,3 +100,22 @@ test('empty ADS-B snapshot replaces the initial waiting message', () => {
   assert.match(result, /Brak samolotów w promieniu 10 km/);
   assert.doesNotMatch(result, /Oczekiwanie na dane/);
 });
+
+test('fallback cache cannot suppress attempts to return to adsb.fi', () => {
+  const code=source('functions/api/flights.js');
+  const section=code.slice(code.indexOf('async function loadFreePositions('),code.indexOf('// Scalaj jednoczesne zapytania'));
+  assert.ok(section.indexOf("getCache(ctx,'primary',a)") < section.indexOf('getAdsbFi('));
+  assert.ok(section.indexOf('getAdsbFi(') < section.indexOf("getCache(ctx,'backup',a)"));
+  assert.match(section,/source_refresh_seconds:180/);
+  assert.match(section,/next_poll_seconds:30/);
+  assert.doesNotMatch(section,/getCache\(ctx,'free',a\)/);
+});
+
+test('settings distinguish checking frequency from actual source freshness', () => {
+  const js=source('assets/radar.js');
+  const html=source('index.html');
+  assert.match(js,/sourceRefreshMs = Math.max/);
+  assert.match(js,/sourceRefreshMs>pollingInterval\(\)/);
+  assert.match(html,/Sprawdzanie: brak lotów/);
+  assert.match(html,/Sprawdzanie: są loty/);
+});
