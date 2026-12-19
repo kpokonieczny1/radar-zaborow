@@ -1,0 +1,9 @@
+{
+  "name": "radar-zaborow",
+  "private": true,
+  "version": "22.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

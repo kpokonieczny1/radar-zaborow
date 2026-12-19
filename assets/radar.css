@@ -1,0 +1,357 @@
+/* Radar Zaborów 22.0: style terminala. */
+:root {font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#eef5ff;background:#0b1525;color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0 auto;padding:20px;max-width:1440px}
+    h1{margin:0;font-size:clamp(25px,3.2vw,36px)}
+    .versionLabel{display:inline-block;font-size:12px;vertical-align:middle;line-height:1;border:1px solid #45637e;border-radius:20px;padding:5px 8px;color:#afd4f3;background:#152b44;font-weight:600;letter-spacing:.02em}
+    h2{font-size:19px;margin:0}
+    .sub,.muted{color:#a8bdd2}
+    .sub{margin:5px 0 0;font-size:14px}
+    .header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+    .pill{display:inline-flex;align-items:center;border:1px solid #395575;border-radius:50px;padding:9px 13px;background:#13263c;font-size:13px}
+    .pill.bad{color:#ffaaa6;border-color:#895352}
+    .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#122238;border:1px solid #2e4764;border-radius:16px;padding:12px 15px;margin-bottom:16px}
+    .controls .name{color:#bbd4eb;font-size:14px;font-weight:600}
+    /* Zwijany, kompaktowy panel konfiguracji FR24. */
+    .fr24Disclosure{width:100%;border-top:1px solid #344d69;padding:5px 0 0;min-width:0}
+    .fr24Disclosure summary{display:flex;align-items:center;gap:10px;cursor:pointer;
+      min-height:32px;padding:2px 4px;color:#bbd4eb;font-size:13px;font-weight:650;list-style:none}
+    .fr24Disclosure summary::-webkit-details-marker{display:none}
+    .fr24Disclosure summary::before{content:'▸';color:#89b9dd;transition:transform .15s}
+    .fr24Disclosure[open] summary::before{transform:rotate(90deg)}
+    .fr24Disclosure summary:focus-visible{outline:2px solid #97dbff;outline-offset:2px;border-radius:6px}
+    .fr24Chip{background:#23364c;border:1px solid #3c5671;border-radius:6px;
+      padding:3px 8px;color:#b1c9df;font-size:11px;font-weight:600}
+    .fr24Chip.active{background:#174033;border-color:#337d65;color:#89e7be}
+    .fr24Inline{padding:8px 4px 7px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+    .fr24Info{color:#adbed4;display:block;font-size:12px;margin-top:7px}
+    .fr24Info.active{color:#86e0b5}
+    
+    button{cursor:pointer;background:#276f9f;border:1px solid transparent;color:white;font:inherit;padding:9px 14px;border-radius:10px;min-height:41px}
+    button:hover{background:#3784bb}
+    button:focus-visible{outline:3px solid #97dbff;outline-offset:2px}
+    .controls .hint{font-size:12px;color:#9cb2cc}
+    .settingsForm{display:flex;align-items:end;gap:11px;flex-wrap:wrap;width:100%}
+    .settingField{display:flex;flex-direction:column;gap:4px;min-width:94px}
+    .settingField label{font-size:12px;color:#bcd5eb;font-weight:650}
+    .settingField small{font-size:11px;color:#90aeca}
+    .settingInput{width:100%;min-height:41px;padding:9px 10px;background:#091828;border:1px solid #5b7da0;border-radius:10px;color:#fff;font:inherit;font-size:16px}
+    .settingInput:focus{outline:2px solid #79caff;outline-offset:2px}
+    .settingField.radius{width:100px}
+    .settingField.coord{width:185px}
+    .settingField.interval{width:125px}
+    .settingsActions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+    .secondaryButton{background:transparent;border:1px solid #517598}
+    .secondaryButton:hover{background:#254563}
+    .settingsError{width:100%;font-size:12px;color:#ffb4a8;min-height:0}
+    .settingsStatus{width:100%;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:1px}
+    .centerInfo{font-size:12px;color:#a7c4db}
+    .layout{display:grid;grid-template-columns:minmax(290px,0.85fr) minmax(420px,1.5fr);gap:17px;align-items:start}
+    .panel{border:1px solid #2c435d;background:#111f33;border-radius:18px;padding:19px;min-width:0}
+    .sectionHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .radar{display:block;width:100%;max-width:520px;margin:0 auto;aspect-ratio:1}
+    .radar .ring{fill:none;stroke:#315779;stroke-width:1.2}
+    .radar .zone{fill:#267457;fill-opacity:.12;stroke:#4caa8e;stroke-width:1.6;stroke-dasharray:5 4}
+    .radar .axis{stroke:#294763;stroke-width:1}
+    /* Sylwetka jest skierowana nosem ku górze, a obrót odzwierciedla track 0–359°.
+       Przy braku kierunku pokazujemy znak zapytania, nie sugerujemy kursu północnego. */
+    .radar .aircraftSymbol{fill:#6bb9ff;stroke:#0a2741;stroke-width:1.15;stroke-linejoin:round}
+    .radar .aircraftSymbol.near{fill:#65e4ac;stroke:#103f37}
+    .radar .headingUnknown{fill:#1c4867;stroke:#abd5f3;stroke-width:1.4}
+    .radar .headingUnknown.near{fill:#1c6852;stroke:#bbffe1}
+    .radar .unknownMark{font-weight:800;fill:#fff;font-size:10px;text-anchor:middle}
+    .radar .radarLegend{font-size:11px}
+    .radarLegend{display:flex;gap:13px;flex-wrap:wrap;color:#a7bdd1;font-size:11px;margin-top:4px}
+    .radar text{font-size:11px;fill:#a5c4dc}
+    .radar .planeLabel{font-size:12px;fill:#e9f7ff;paint-order:stroke;stroke:#102a38;stroke-width:3px;stroke-linejoin:round}
+    .meta{display:flex;justify-content:space-between;gap:10px;color:#a7bdd1;font-size:12px;flex-wrap:wrap;margin-top:4px}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+    .stat{background:#162b41;border-radius:10px;padding:10px 13px;flex:1;min-width:105px}
+    .stat strong{font-size:24px;display:block;color:#e5f3ff}
+    .stat span{font-size:12px;color:#a4bfdb}
+    .flight{border:1px solid #29425d;border-radius:13px;background:#15283f;padding:13px 14px;margin:0 0 11px}
+    .flightTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+    .flightTop strong{font-size:17px}
+    .dist{font-size:13px;color:#a9d6ff;white-space:nowrap}
+    .dist.near{color:#6de7ac;font-weight:700}
+    .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .label{display:block;font-size:12px;color:#92aac6;margin-bottom:2px}
+    .value{font-size:14px;overflow-wrap:anywhere}
+    .empty{padding:38px 8px;text-align:center;color:#bed1e6}
+    .foot{color:#8da8c4;font-size:12px;line-height:1.65;margin-top:18px}
+    .foot a{color:#89d5ff}
+    @media (max-width:950px){body{padding:12px}.layout{grid-template-columns:1fr}.panel{padding:15px}.radar{max-width:430px}}
+    @media (max-width:480px){.controls{gap:8px}.fields{gap:11px}.panel{padding:12px}.flight{padding:12px}.flightMain{grid-template-columns:1fr}.aircraftPhoto{max-width:220px}.flightTop{align-items:flex-start}}
+
+    .speed{color:#a8bdd2;font-size:12px}
+    .speed.fast{color:#6de7ac;font-weight:700}
+    .flightIdentity{display:flex;align-items:center;gap:11px;min-width:0}
+    .flightIdentity strong{display:block;overflow-wrap:anywhere}
+    .company{color:#bcd2e8;font-size:13px;margin-top:2px}
+    .logoWrap,.logoPlaceholder{width:78px;height:45px;flex:0 0 78px;display:grid;place-items:center;border:1px solid #395875;background:#f6f8fb;border-radius:9px;overflow:hidden}
+    .logoWrap img{display:block;width:76px;height:43px;object-fit:contain}
+    .logoWrap img[hidden]{display:none}
+    .logoPlaceholder{background:#1c3b55;border-color:#315b7e;font-size:22px;color:#7fcbff}
+    .logoPlaceholder[hidden]{display:none}
+    .logoWrap .logoPlaceholder{width:78px;height:45px;border:0;flex:none}
+    .routeNote{margin-top:9px;color:#a4c1dc;font-size:11px}
+    .flightMain{display:grid;grid-template-columns:160px minmax(0,1fr);gap:14px;align-items:start}
+    .aircraftPhoto{margin:0}
+    .aircraftPhoto>a{display:block;width:160px;height:108px;border-radius:9px;border:1px solid #375471;overflow:hidden;background:#0a1a29}
+    .aircraftPhoto img{display:block;width:100%;height:100%;object-fit:contain}
+    .aircraftPhoto figcaption{font-size:10px;line-height:1.3;color:#b4c7d9;margin-top:5px;max-width:160px}
+    .photoArea .photoFallback{display:none}
+    .photoArea.failed .aircraftPhoto{display:none}
+    .photoArea.failed .photoFallback{display:flex}
+    .photoPlaceholder{width:160px;height:108px;border:1px dashed #466887;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#a5bfd7;font-size:11px}
+    .photoPlaceholder span{font-size:28px;color:#6cb5ee}
+    .photoPlaceholder{padding:8px;text-align:center}
+    .aircraftPhoto figcaption{word-break:break-word}
+    @media (max-width:1100px){.flightMain{grid-template-columns:1fr}.aircraftPhoto>a,.photoPlaceholder{width:160px}}
+    @media (max-width:950px){.flightMain{grid-template-columns:160px minmax(0,1fr)}}
+    @media (max-width:550px){.flightMain{grid-template-columns:1fr}.flightTop{flex-wrap:wrap}}
+    /* Czytelny, niezależny od pozostałych danych panel trasy. */
+    .flightData{min-width:0}
+    .routeStrip{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);
+      align-items:center;gap:8px}
+    .routeAirport{background:#0d2034;border:1px solid #345777;border-radius:11px;
+      padding:11px 12px;min-width:0;min-height:94px}
+    .routeAirport.origin{border-left:4px solid #6bbaff}
+    .routeAirport.destination{border-left:4px solid #62d7a5}
+    .routeAirport.unknown{border-left-color:#677e98;opacity:.9}
+    .routeUnknown{color:#b8cee2;font-size:13px;font-weight:650;line-height:1.4;margin-top:8px}
+    .routeCaption{display:block;color:#a7bfd9;font-size:11px;font-weight:700;letter-spacing:.08em;
+      text-transform:uppercase;margin-bottom:7px}
+    .routePrimary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .routeCode{font-size:clamp(17px,2.3vw,22px);font-weight:850;line-height:1.1;color:#fff;
+      letter-spacing:.02em}
+    .routeCountry{font-size:11px;font-weight:750;letter-spacing:.04em;color:#ffdf9c;
+      background:#3f3526;border:1px solid #6c5733;border-radius:6px;padding:3px 6px}
+    .routeAirportName{margin-top:5px;color:#cee2f4;font-size:13px;font-weight:650;
+      line-height:1.35;overflow-wrap:anywhere}
+    .routeArrow{font-size:23px;color:#8ebbdc;text-align:center}
+    .routeUnavailable{margin-top:12px;padding:11px 12px;border:1px dashed #47627c;
+      border-radius:10px;color:#a9bed2;font-size:13px}
+    @media (max-width:520px){.routeStrip{grid-template-columns:1fr;gap:5px}
+      .routeArrow{font-size:18px;transform:rotate(90deg);line-height:1}
+      .routeAirport{min-height:auto}}
+
+    /* Radar 15.0 – górny pasek i zwijane ustawienia. */
+    body{padding:10px 14px;max-width:1580px}
+    h1{font-size:21px;line-height:1.15}
+    h2{font-size:16px}
+    .header{margin-bottom:7px;gap:8px}
+    .sub{font-size:11px;margin-top:1px}
+    .pill{font-size:11px;padding:5px 9px}
+    .controls{display:block;padding:7px 10px;margin-bottom:9px;border-radius:12px}
+    .quickBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:31px}
+    .quickBarName{font-size:11px;font-weight:700;color:#97b4d1;margin-right:2px}
+    .quickBar button{min-height:30px;font-size:12px;padding:5px 9px;border-radius:7px}
+    .quickBar .centerChoice{background:#162e46;border-color:#405f7c;border-width:1px}
+    .quickBar .centerChoice.isCurrent{background:#276f9f;border-color:#6bc5fb;color:#fff}
+    .quickSummary{font-size:11px;color:#aec8de;margin-left:auto;white-space:nowrap}
+    #settingsToggle{background:transparent;border:1px solid #537595}
+    #settingsToggle[aria-expanded="true"]{background:#244b68}
+    .settingsForm{margin-top:8px;padding-top:9px;border-top:1px solid #37516d;align-items:flex-end;gap:8px}
+    .settingsForm[hidden]{display:none !important}
+    .settingField label{font-size:11px}
+    .settingField.coord{width:170px}
+    .settingInput{min-height:34px;padding:6px 8px;font-size:13px;border-radius:7px}
+    .settingsForm button{min-height:34px;padding:5px 10px;font-size:12px}
+    .settingsStatus{font-size:11px;margin-top:0}
+    .fr24Disclosure{width:auto;min-width:0;border:0;padding:0;position:relative;flex:0 0 auto}
+    .fr24Disclosure summary{min-height:30px;font-size:12px;gap:5px;padding:3px 6px;background:#162e46;border:1px solid #415e79;border-radius:7px}
+    .fr24Chip{font-size:10px;padding:2px 5px}
+    .fr24Inline{position:absolute;top:calc(100% + 8px);right:0;width:min(340px,90vw);z-index:10;
+      padding:12px;background:#14283e;border:1px solid #466482;border-radius:11px;box-shadow:0 12px 32px #0008}
+    .fr24Inline button{min-height:33px}
+    .layout{gap:11px;grid-template-columns:minmax(280px,.82fr) minmax(450px,1.63fr)}
+    .panel{padding:12px;border-radius:13px}
+    .sectionHead{margin-bottom:7px}
+    .sectionHead button{padding:5px 10px;min-height:33px;font-size:12px}
+    .stats{margin:6px 0 3px;gap:6px}
+    .stat{padding:6px 9px;min-width:90px}
+    .stat strong{font-size:19px}
+    .stat span{font-size:10px}
+    .foot{font-size:10px;margin-top:9px;line-height:1.45}
+
+    /* Każdy lot mieści się mniej więcej na wysokości miniatury i podpisu. */
+    .flight{display:grid;grid-template-columns:160px minmax(0,1fr);gap:11px;
+      align-items:stretch;padding:8px 9px;margin-bottom:7px;border-radius:11px}
+    .flightPhoto,.flightData{min-width:0}
+    .flightTop{margin:0;min-height:32px;gap:7px}
+    .flightTop strong{font-size:14px;line-height:1.1}
+    .flightIdentity{gap:6px}
+    .flightIdentity>div:last-child{min-width:0}
+    .company{font-size:11px;margin-top:1px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .dist{font-size:11px}
+    .logoWrap,.logoPlaceholder{width:52px;height:30px;flex:0 0 52px;border-radius:6px}
+    .logoWrap img{width:50px;height:28px}
+    .logoWrap .logoPlaceholder{width:52px;height:30px}
+    .aircraftPhoto>a,.photoPlaceholder{width:160px;height:105px;border-radius:7px}
+    .aircraftPhoto figcaption{width:160px;max-width:160px;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;font-size:9px;margin-top:2px;line-height:1.2}
+    .photoPlaceholder{font-size:10px}
+    .flightData{display:flex;flex-direction:column;gap:3px;justify-content:space-between}
+    .routeStrip{margin:1px 0;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:4px}
+    .routeAirport{min-height:50px;padding:4px 7px;border-radius:7px}
+    .routeCaption{font-size:9px;letter-spacing:.04em;margin-bottom:2px}
+    .routePrimary{gap:5px;flex-wrap:nowrap}
+    .routeCode{font-size:17px;letter-spacing:0}
+    .routeCountry{font-size:9px;padding:1px 4px}
+    .routeAirportName{margin-top:2px;line-height:1.1;font-size:11px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .routeArrow{font-size:15px;align-self:center}
+    .routeUnknown{font-size:11px;margin-top:3px;line-height:1.2}
+    .routeUnavailable{margin:4px 0;padding:8px;font-size:11px}
+    .flightBottom{display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px;font-size:11px;line-height:1.2}
+    .microStat{white-space:nowrap}
+    .microLabel{color:#92aac6;margin-right:3px}
+    .microValue{color:#f1f7ff;font-weight:680}
+    .flightData [data-role="alt"], .flightData [data-role="speed"]{display:inline}
+    @media(max-width:1050px){.layout{grid-template-columns:1fr}.radar{max-width:390px}}
+    @media(max-width:720px){.quickSummary{display:none}.header{align-items:center}
+      .routeStrip{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:4px}
+      .routeArrow{font-size:15px;transform:none;line-height:normal}
+      .flight{grid-template-columns:155px minmax(0,1fr)}
+      .aircraftPhoto>a,.photoPlaceholder{width:155px}
+      .aircraftPhoto figcaption{width:155px;max-width:155px}}
+    @media(max-width:480px){body{padding:7px}.panel{padding:9px}.controls{padding:6px}
+      .sub{display:none}.header h1{font-size:19px}.quickBar{gap:4px}
+      .quickBar button{font-size:11px;padding:4px 7px}
+      .flight{grid-template-columns:105px minmax(0,1fr);gap:7px;padding:7px}
+      .aircraftPhoto>a,.photoPlaceholder{width:105px;height:83px}
+      .aircraftPhoto figcaption{width:105px;max-width:105px;font-size:8px}
+      .flightTop{align-items:flex-start}.flightTop strong{font-size:12px}
+      .logoWrap,.logoPlaceholder{width:35px;height:25px;flex:0 0 35px}
+      .logoWrap img{width:33px;height:23px}
+      .logoWrap .logoPlaceholder{width:35px;height:25px}
+      .dist{font-size:10px;white-space:normal;text-align:right}
+      .company{font-size:10px;max-width:90px}
+      .routeStrip{grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr);gap:3px}
+      .routeAirport{padding:4px;min-height:48px}
+      .routeCode{font-size:13px}.routeCountry{font-size:8px}
+      .routeAirportName{font-size:9px}.routeCaption{font-size:8px}
+      .flightBottom{font-size:10px;gap:2px 6px}
+    }
+
+    /* 16.0: stałe punkty lotnisk - inne oznaczenia niż samoloty. */
+    .radar .airportPoint{fill:#ffcc72;stroke:#563e1b;stroke-width:1.5}
+    .radar .airportRunway{stroke:#53390f;stroke-width:2;stroke-linecap:round}
+    .radar .airportLabel{font-size:11px;fill:#ffe2a4;font-weight:750;
+      paint-order:stroke;stroke:#0b2436;stroke-width:3.5px;stroke-linejoin:round}
+    .radar .airportCode{font-size:9px;fill:#f4d5a1;font-weight:650;
+      paint-order:stroke;stroke:#0b2436;stroke-width:3px;stroke-linejoin:round}
+    .flightBottom .ageMetric .microValue{color:#f9dd9f}
+    /* 15.1: obie kolumny pozostają obok siebie także w pionowym układzie Androida.
+       Węższe urządzenia mogą przesunąć TYLKO pulpit w poziomie, zamiast
+       przenosić listę lotów pod radar. Nadpisujemy wcześniejsze breakpointy. */
+    .dashboardViewport {width:100%;min-width:0}
+    .empty {overflow-wrap:anywhere}
+    @media (max-width:1050px) {
+      .layout {display:grid;grid-template-columns:clamp(205px,28vw,275px) minmax(0,1fr);gap:10px;align-items:start}
+      .layout > .panel {min-width:0}
+      .radar {width:100%;max-width:100%}
+      .flight {grid-template-columns:130px minmax(0,1fr)}
+      .aircraftPhoto>a,.photoPlaceholder {width:130px;height:93px}
+      .aircraftPhoto figcaption {width:130px;max-width:130px}
+    }
+    @media (min-width:701px) {
+      .layout > .panel:first-child {position:sticky;top:8px}
+    }
+    @media (max-width:700px) {
+      .dashboardViewport {overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+      .layout {min-width:695px;grid-template-columns:205px minmax(0,1fr);gap:9px}
+      .radar {width:100%;max-width:100%}
+      .flight {grid-template-columns:130px minmax(0,1fr);gap:9px}
+      .aircraftPhoto>a,.photoPlaceholder {width:130px;height:93px}
+      .aircraftPhoto figcaption {width:130px;max-width:130px}
+      .company {max-width:170px}
+      .routeCode {font-size:16px}
+      .routeAirportName {font-size:10px}
+    }
+
+    /* Pionowy tablet 561–700 px: oba panele mieszczą się bez przewijania w bok. */
+    @media (min-width:561px) and (max-width:700px) {
+      .dashboardViewport {overflow-x:visible}
+      .layout {min-width:0;grid-template-columns:clamp(160px,28vw,196px) minmax(0,1fr);gap:8px}
+      .panel {padding:9px}
+      .flight {grid-template-columns:96px minmax(0,1fr);gap:7px;padding:6px}
+      .aircraftPhoto>a,.photoPlaceholder {width:96px;height:80px}
+      .aircraftPhoto figcaption {width:96px;max-width:96px;font-size:8px}
+      .flightTop strong {font-size:12px}
+      .flightIdentity {gap:4px}
+      .logoWrap,.logoPlaceholder {width:36px;height:25px;flex:0 0 36px}
+      .logoWrap img {width:34px;height:23px}
+      .logoWrap .logoPlaceholder {width:36px;height:25px}
+      .company {font-size:10px;max-width:125px}
+      .dist {font-size:10px;white-space:normal;text-align:right}
+      .routeAirport {padding:4px;min-height:47px}
+      .routeCode {font-size:14px}
+      .routeCountry {font-size:8px;padding:1px 3px}
+      .routeAirportName {font-size:9px}
+      .routeCaption {font-size:8px}
+      .routeStrip {grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr);gap:3px}
+      .routeArrow {font-size:12px}
+      .flightBottom {font-size:10px;gap:2px 6px}
+      .stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+      .stat {min-width:0;padding:5px}
+      .stat strong {font-size:16px}
+      .stat span {font-size:9px}
+      .radarLegend {font-size:9px;gap:4px}
+    }
+
+    /* Podkład OSM 18.1: włącz/wyłącz i reguluj przyciemnienie. */
+    .radar .osmTiles {opacity:1;filter:grayscale(.38) saturate(.72) brightness(.95);pointer-events:none}
+    .radar .mapShade {fill:#071625;fill-opacity:.25;pointer-events:none}
+    .settingField.mapToggle {min-width:120px;justify-content:center}
+    .mapCheckbox {display:flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+    .mapCheckbox input {width:17px;height:17px;accent-color:#7cc3ff;cursor:pointer}
+    .settingField.mapDim {width:210px;min-width:170px}
+    .settingField.mapDim label {display:flex;justify-content:space-between;gap:10px}
+    #mapDimValue {font-variant-numeric:tabular-nums;color:#e3f4ff}
+    #mapDimInput {width:100%;height:25px;margin:0;accent-color:#7cc3ff;cursor:pointer}
+    #mapDimInput:disabled {opacity:.4;cursor:not-allowed}
+    /* Zegar / data w wolnym miejscu górnego paska. */
+    .radarClock {display:flex;flex-direction:column;justify-content:center;min-width:160px;
+      padding:2px 12px 2px 3px;margin-right:auto;white-space:nowrap}
+    .radarClock time {font-size:22px;letter-spacing:.035em;line-height:1.12;font-weight:790;
+      font-variant-numeric:tabular-nums;color:#f4f9ff}
+    .radarClock .clockDate {font-size:10px;color:#b9d0e7;letter-spacing:.01em}
+    .radar .aircraftSymbol.helicopter{fill:#ffdd91;stroke:#6a481b}
+    .radar .aircraftSymbol.small{fill:#9bd9ff}
+    .radar .aircraftSymbol.glider{fill:#d2bbff}
+    .radar .aircraftSymbol.uav{fill:#ffbea5}
+    .radar .aircraftSymbol.near{fill:#65e4ac;stroke:#103f37}
+    @media(max-width:760px){.radarClock {min-width:112px;padding-right:3px}
+      .radarClock time{font-size:17px}.radarClock .clockDate{font-size:9px}}
+    @media(max-width:480px){.radarClock {min-width:100%;margin-bottom:2px}
+      .radarClock time{font-size:19px}}
+    
+    .osmAttribution {font-size:9px;color:#93a9c0;text-align:right;margin-top:-2px;
+      margin-bottom:4px;line-height:1.3}
+    .osmAttribution a {color:#bbd3e9;text-decoration:underline;text-underline-offset:2px}
+
+    /* Radar 21.9: mały przełącznik pracy, adaptacyjny interwał i licznik. */
+    .powerButton{background:#184737;border:1px solid #3a9668;white-space:nowrap;min-height:33px;padding:6px 9px}
+    .powerButton.off{background:#69402e;border-color:#af795a}
+    .creditsMini{display:flex;align-items:center;gap:7px;background:#0c1d31;border:1px solid #36506b;border-radius:8px;padding:4px 6px;min-height:32px}
+    .creditsMini strong{font-size:11px;white-space:nowrap}
+    .creditsMini small{font-size:9px;color:#b7cce0;max-width:155px}
+    .creditsMini button{padding:1px 6px;min-height:24px;font-size:12px}
+    .header{margin-bottom:5px}.controls{margin-bottom:8px}
+    @media(max-width:720px){.creditsMini small{display:block;font-size:9px;max-width:125px;line-height:1.2}.creditsMini strong{font-size:10px}}
+    .pauseNotice{padding:32px 12px;text-align:center;color:#bcd1e5;font-size:14px}
+    .sourceSelector{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid #395776;border-radius:9px;background:#10273d;flex-wrap:nowrap}
+    .sourceSelector button{font-size:11px;min-height:27px;padding:4px 8px;white-space:nowrap}
+    .sourceSelector .sourceLabel{font-size:11px;white-space:nowrap;padding:5px 7px;border-radius:6px;color:#dcffec;background:#206351;border:1px solid #408a76}
+    .sourceSelector #fr24Source.selected{background:#65501d;border-color:#a88b3b;color:#ffefb6}
+    .sourceSelector button.selected{background:#206351;color:#e3fff3;border-color:#408a76}
+    .sourceSelector button.paid.selected{background:#65501d;border-color:#a88b3b;color:#ffefb6}
+    .sourceAuth{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 10px;margin-top:6px;border:1px solid #8a743e;background:#283024;border-radius:9px;font-size:12px;color:#ffebb4}
+    .sourceAuth[hidden]{display:none}
+    .sourceAuth input{width:125px;font-size:14px;min-height:33px;padding:5px 8px;border-radius:5px;border:1px solid #6b8dab;background:#10243a;color:white}
+    .sourceAuth button{min-height:33px}
+    .modeHelp{font-size:10px;color:#a6c1dc;max-width:250px;line-height:1.35}
+    .sourceBadge{font-size:10px;color:#c5daee;white-space:nowrap}
